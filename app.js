@@ -1,6 +1,6 @@
 // WakeAI — ElevenLabs, OpenAI (ChatGPT) TTS, Gemini 3.8 Flash TTS, YouTube Music + Ducking, AI Rephrase, Weather, Tasks & Gym
 
-const APP_VERSION = '1.0.3';
+const APP_VERSION = '1.0.4';
 const hasWebSpeech = typeof window !== 'undefined' && 'speechSynthesis' in window && Boolean(window.speechSynthesis);
 function getNativeTTS() {
   return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.TextToSpeech
@@ -52,6 +52,8 @@ const fadeDurationEl = document.getElementById('fadeDuration');
 const fadeDurationValEl = document.getElementById('fadeDurationVal');
 const voiceDelayEl = document.getElementById('voiceDelay');
 const voiceDelayValEl = document.getElementById('voiceDelayVal');
+const voiceBoostEl = document.getElementById('voiceBoost');
+const voiceBoostValEl = document.getElementById('voiceBoostVal');
 const snoozeMinsEl = document.getElementById('snoozeMins');
 
 const dualHostModeEl = document.getElementById('dualHostMode');
@@ -155,14 +157,35 @@ function unlockSpeechAudio() {
   }
 }
 
-async function playArrayBufferViaContext(arrayBuffer) {
+async function playArrayBufferViaContext(arrayBuffer, fallbackDataUrl = null) {
   unlockSpeechAudio();
   if (!speechCtx) throw new Error('AudioContext unavailable');
-  const decoded = await speechCtx.decodeAudioData(arrayBuffer);
+  let decoded;
+  try {
+    decoded = await speechCtx.decodeAudioData(arrayBuffer);
+  } catch (decodeErr) {
+    if (fallbackDataUrl) {
+      return new Promise((resolve, reject) => {
+        activeSpeechAudio = new Audio(fallbackDataUrl);
+        activeSpeechAudio.onended = () => { activeSpeechAudio = null; resolve(); };
+        activeSpeechAudio.onerror = reject;
+        activeSpeechAudio.play().catch(reject);
+      });
+    }
+    throw decodeErr;
+  }
   return new Promise((resolve) => {
     const src = speechCtx.createBufferSource();
     src.buffer = decoded;
-    src.connect(speechCtx.destination);
+    const gainNode = speechCtx.createGain();
+    const boost = voiceBoostEl ? parseInt(voiceBoostEl.value, 10) / 100 : 1.5;
+    gainNode.gain.value = Math.max(1.0, Math.min(3.0, boost));
+    const compressor = speechCtx.createDynamicsCompressor();
+    compressor.threshold.value = -6;
+    compressor.ratio.value = 8;
+    src.connect(gainNode);
+    gainNode.connect(compressor);
+    compressor.connect(speechCtx.destination);
     activeSpeechSource = src;
     src.onended = () => {
       activeSpeechSource = null;
@@ -270,6 +293,7 @@ function saveSettings(snapshotNote = false) {
     duckVol: duckVolEl.value,
     fadeDuration: fadeDurationEl.value,
     voiceDelay: voiceDelayEl.value,
+    voiceBoost: voiceBoostEl ? voiceBoostEl.value : '150',
     snoozeMins: snoozeMinsEl.value,
     dualHostMode: dualHostModeEl.checked,
     aiScriptWriter: aiScriptWriterEl.checked,
@@ -323,6 +347,7 @@ function loadSettings() {
     if (s.duckVol) duckVolEl.value = s.duckVol;
     if (s.fadeDuration) fadeDurationEl.value = s.fadeDuration;
     if (s.voiceDelay) voiceDelayEl.value = s.voiceDelay;
+    if (s.voiceBoost && voiceBoostEl) voiceBoostEl.value = s.voiceBoost;
     if (s.snoozeMins) snoozeMinsEl.value = s.snoozeMins;
     if (typeof s.dualHostMode === 'boolean') dualHostModeEl.checked = s.dualHostMode;
     if (typeof s.aiScriptWriter === 'boolean') aiScriptWriterEl.checked = s.aiScriptWriter;
@@ -397,6 +422,7 @@ function syncLabels() {
   duckVolValEl.textContent = `${duckVolEl.value}%`;
   fadeDurationValEl.textContent = `${fadeDurationEl.value}s`;
   voiceDelayValEl.textContent = `${voiceDelayEl.value}s`;
+  if (voiceBoostEl && voiceBoostValEl) voiceBoostValEl.textContent = `${voiceBoostEl.value}%`;
   voiceRateValEl.textContent = `${voiceRateEl.value}x`;
   voicePitchValEl.textContent = voicePitchEl.value;
 
@@ -412,7 +438,7 @@ function syncLabels() {
 syncLabels();
 
 [
-  alarmTimeEl, musicSourceEl, youtubeUrlEl, showVideoVisualEl, musicVolEl, duckVolEl, fadeDurationEl, voiceDelayEl, snoozeMinsEl,
+  alarmTimeEl, musicSourceEl, youtubeUrlEl, showVideoVisualEl, musicVolEl, duckVolEl, fadeDurationEl, voiceDelayEl, voiceBoostEl, snoozeMinsEl,
   dualHostModeEl, aiScriptWriterEl, autoVaryScriptEl, voiceEngineEl,
   elevenApiKeyEl, elevenVoice1El, elevenVoice2El,
   openaiApiKeyEl, openaiVoice1El, openaiVoice2El, openaiStyleEl,
@@ -1063,10 +1089,32 @@ async function speakSingleTurnGemini(turn) {
   }
   if (!audioPart?.data) throw new Error('No audio returned');
 
+  const mime = audioPart.mime_type || 'audio/wav';
   const bin = atob(audioPart.data);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  await playArrayBufferViaContext(bytes.buffer);
+  await playArrayBufferViaContext(bytes.buffer, `data:${mime};base64,${audioPart.data}`);
+}
+
+let cachedNativeGbIndices = null;
+async function getNativeGbVoiceIndices(nativeTts) {
+  if (cachedNativeGbIndices) return cachedNativeGbIndices;
+  try {
+    const res = await nativeTts.getSupportedVoices();
+    const list = res?.voices || [];
+    const gbMatches = [];
+    list.forEach((v, idx) => {
+      const lang = (v.lang || '').replace('_', '-');
+      const name = v.name || '';
+      if (lang.toLowerCase().startsWith('en-gb') && !isMaleName(name)) {
+        gbMatches.push(idx);
+      }
+    });
+    cachedNativeGbIndices = gbMatches;
+  } catch (_) {
+    cachedNativeGbIndices = [];
+  }
+  return cachedNativeGbIndices;
 }
 
 function speakSingleTurnBrowser(turn) {
@@ -1076,21 +1124,32 @@ function speakSingleTurnBrowser(turn) {
       const nativeTts = getNativeTTS();
       if (nativeTts && typeof nativeTts.speak === 'function') {
         try {
-          voiceStatusMsgEl.textContent = `Speaking (${turn.speaker}) via Android TTS...`;
-          await nativeTts.speak({
+          const msg = `Speaking (${turn.speaker}) via Android TTS...`;
+          voiceStatusMsgEl.textContent = msg;
+          if (alarmRinging) overlayStatusEl.textContent = msg;
+          const gbIndices = await getNativeGbVoiceIndices(nativeTts);
+          const speakOpts = {
             text: turn.text,
             lang: 'en-GB',
             rate: isHost2 ? 1.05 : 0.95,
             pitch: isHost2 ? 1.12 : 1.0,
+            volume: 1.0,
             category: 'playback'
-          });
+          };
+          if (gbIndices.length > 0) {
+            speakOpts.voice = isHost2 && gbIndices.length > 1 ? gbIndices[1] : gbIndices[0];
+          }
+          await nativeTts.speak(speakOpts);
           resolve();
           return;
         } catch (err) {
           console.warn('Native Android TTS error:', err);
+          if (alarmRinging) overlayStatusEl.textContent = `Android TTS error: ${err.message || err}`;
         }
       }
-      voiceStatusMsgEl.textContent = 'Offline browser speech unavailable — add a Gemini API key for voice.';
+      const noTtsMsg = 'Offline browser speech unavailable — add a Gemini API key for voice.';
+      voiceStatusMsgEl.textContent = noTtsMsg;
+      if (alarmRinging) overlayStatusEl.textContent = noTtsMsg;
       setTimeout(resolve, 2400);
       return;
     }
