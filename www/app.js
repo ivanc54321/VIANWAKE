@@ -1,6 +1,6 @@
 // WakeAI — ElevenLabs, OpenAI (ChatGPT) TTS, Gemini 3.8 Flash TTS, YouTube Music + Ducking, AI Rephrase, Weather, Tasks & Gym
 
-const APP_VERSION = '1.0.1';
+const APP_VERSION = '1.0.2';
 const hasWebSpeech = typeof window !== 'undefined' && 'speechSynthesis' in window && Boolean(window.speechSynthesis);
 function safeCancelSpeech() {
   if (hasWebSpeech) {

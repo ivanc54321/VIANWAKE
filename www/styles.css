@@ -20,12 +20,13 @@ body {
   background: radial-gradient(circle at top right, #162033, var(--bg) 55%);
   color: var(--text);
   min-height: 100vh;
+  overflow-x: hidden;
 }
 
 .app-shell {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 24px 20px 48px;
+  padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(40px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
 
 .top-bar {
@@ -41,6 +42,7 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
 }
 
 .brand {
@@ -169,10 +171,16 @@ body {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 20px;
+  align-items: start;
+}
+
+@media (min-width: 1200px) {
+  .app-shell { max-width: 1380px; }
+  .grid-layout { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 @media (max-width: 820px) {
-  .grid-layout { grid-template-columns: 1fr; }
+  .grid-layout { grid-template-columns: 1fr; gap: 14px; }
 }
 
 .card {
@@ -183,6 +191,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  min-width: 0;
 }
 
 .card-header {
@@ -254,6 +263,8 @@ textarea {
   padding: 9px 12px;
   font-size: 0.92rem;
   font-family: inherit;
+  min-width: 0;
+  max-width: 100%;
 }
 
 input[type="time"] {
@@ -283,6 +294,7 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
 }
 
 .field-group label {
@@ -296,6 +308,7 @@ textarea {
   display: flex;
   gap: 8px;
   align-items: center;
+  flex-wrap: wrap;
 }
 
 .row-gap select,
@@ -529,4 +542,94 @@ input[type="range"] {
   display: flex;
   gap: 12px;
   justify-content: center;
+}
+
+.overlay-left {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* Mobile Vertical (Portrait) */
+@media (max-width: 640px) {
+  .app-shell {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .top-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .top-right {
+    justify-content: flex-start;
+    gap: 8px;
+  }
+  .weather-pill,
+  .clock-pill {
+    font-size: 0.82rem;
+    padding: 6px 11px;
+  }
+  .card {
+    padding: 15px;
+    gap: 12px;
+  }
+  .sliders-grid {
+    grid-template-columns: 1fr;
+  }
+  .row-gap select,
+  .row-gap input[type="text"] {
+    min-width: 100%;
+  }
+  .add-event-row {
+    flex-wrap: wrap;
+  }
+  .add-event-row input[type="text"] {
+    min-width: 180px;
+  }
+  .time-picker-row {
+    gap: 8px;
+  }
+  .time-picker-row .btn {
+    flex: 1;
+    min-height: 42px;
+  }
+  .btn { min-height: 40px; }
+  .btn-sm { min-height: 36px; }
+  .overlay-card {
+    padding: 22px 16px;
+    max-height: 92vh;
+    overflow-y: auto;
+  }
+  .overlay-time { font-size: 2.5rem; }
+  .overlay-actions {
+    flex-direction: column;
+    width: 100%;
+  }
+  .overlay-actions .btn { width: 100%; }
+}
+
+/* Tablet Horizontal (Landscape Bedside Overlay) */
+@media (orientation: landscape) and (min-width: 720px) {
+  .overlay-card {
+    max-width: 860px;
+    display: grid;
+    grid-template-columns: 1fr 1.15fr;
+    gap: 24px;
+    align-items: center;
+    text-align: left;
+  }
+  .overlay-left {
+    align-items: flex-start;
+  }
+  .overlay-time { font-size: 3.8rem; }
+  .overlay-transcript {
+    margin-bottom: 0;
+    max-height: 300px;
+  }
+  .overlay-actions {
+    justify-content: flex-start;
+    width: 100%;
+  }
 }
