@@ -1,6 +1,12 @@
 // WakeAI — ElevenLabs, OpenAI (ChatGPT) TTS, Gemini 3.8 Flash TTS, YouTube Music + Ducking, AI Rephrase, Weather, Tasks & Gym
 
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.0.1';
+const hasWebSpeech = typeof window !== 'undefined' && 'speechSynthesis' in window && Boolean(window.speechSynthesis);
+function safeCancelSpeech() {
+  if (hasWebSpeech) {
+    try { window.speechSynthesis.cancel(); } catch (_) {}
+  }
+}
 const liveClockEl = document.getElementById('liveClock');
 const weatherPillEl = document.getElementById('weatherPill');
 const appVersionBadgeEl = document.getElementById('appVersionBadge');
@@ -21,6 +27,9 @@ const dayPills = document.querySelectorAll('.day-pill');
 const musicSourceEl = document.getElementById('musicSource');
 const audioFileInput = document.getElementById('audioFileInput');
 const uploadAudioBtn = document.getElementById('uploadAudioBtn');
+const videoFileInput = document.getElementById('videoFileInput');
+const uploadVideoBtn = document.getElementById('uploadVideoBtn');
+const showVideoVisualEl = document.getElementById('showVideoVisual');
 const selectedFileNameEl = document.getElementById('selectedFileName');
 const youtubePanelEl = document.getElementById('youtubePanel');
 const youtubeUrlEl = document.getElementById('youtubeUrl');
@@ -102,6 +111,9 @@ const icsInput = document.getElementById('icsInput');
 const importIcsBtn = document.getElementById('importIcsBtn');
 
 const alarmOverlayEl = document.getElementById('alarmOverlay');
+const overlayMediaBgEl = document.getElementById('overlayMediaBg');
+const bgVideoEl = document.getElementById('bgVideoEl');
+const ytPlayerMountEl = document.getElementById('ytPlayerMount');
 const overlayTimeEl = document.getElementById('overlayTime');
 const overlayStatusEl = document.getElementById('overlayStatus');
 const overlayTranscriptEl = document.getElementById('overlayTranscript');
@@ -114,6 +126,8 @@ let playbackCancelled = false;
 let lastTriggeredMinute = null;
 let customAudioUrl = null;
 let customAudioEl = null;
+let customVideoUrl = null;
+let videoPlaying = false;
 let activeSpeechAudio = null;
 
 let audioCtx = null;
@@ -213,6 +227,7 @@ function saveSettings(snapshotNote = false) {
     activeDays,
     musicSource: musicSourceEl.value,
     youtubeUrl: youtubeUrlEl.value,
+    showVideoVisual: showVideoVisualEl ? showVideoVisualEl.checked : true,
     musicVol: musicVolEl.value,
     duckVol: duckVolEl.value,
     fadeDuration: fadeDurationEl.value,
@@ -263,8 +278,9 @@ function loadSettings() {
     const s = JSON.parse(raw);
     if (s.alarmTime) alarmTimeEl.value = s.alarmTime;
     if (s.activeDays) dayPills.forEach(p => p.classList.toggle('active', s.activeDays.includes(p.dataset.day)));
-    if (s.musicSource && s.musicSource !== 'custom') musicSourceEl.value = s.musicSource;
+    if (s.musicSource && s.musicSource !== 'custom' && s.musicSource !== 'video') musicSourceEl.value = s.musicSource;
     if (s.youtubeUrl) youtubeUrlEl.value = s.youtubeUrl;
+    if (typeof s.showVideoVisual === 'boolean' && showVideoVisualEl) showVideoVisualEl.checked = s.showVideoVisual;
     if (s.musicVol) musicVolEl.value = s.musicVol;
     if (s.duckVol) duckVolEl.value = s.duckVol;
     if (s.fadeDuration) fadeDurationEl.value = s.fadeDuration;
@@ -358,7 +374,7 @@ function syncLabels() {
 syncLabels();
 
 [
-  alarmTimeEl, musicSourceEl, youtubeUrlEl, musicVolEl, duckVolEl, fadeDurationEl, voiceDelayEl, snoozeMinsEl,
+  alarmTimeEl, musicSourceEl, youtubeUrlEl, showVideoVisualEl, musicVolEl, duckVolEl, fadeDurationEl, voiceDelayEl, snoozeMinsEl,
   dualHostModeEl, aiScriptWriterEl, autoVaryScriptEl, voiceEngineEl,
   elevenApiKeyEl, elevenVoice1El, elevenVoice2El,
   openaiApiKeyEl, openaiVoice1El, openaiVoice2El, openaiStyleEl,
@@ -438,7 +454,14 @@ const isMaleName = (name) => /\b(george|ryan|daniel|oliver|arthur|david|mark|jam
 const isFemaleName = (name) => /\b(female|libby|sonia|hazel|susan|kate|serena|martha|maisie|alice|lily|emma|amy)\b/i.test(name);
 
 function loadVoices() {
-  availableVoices = speechSynthesis.getVoices();
+  if (!hasWebSpeech) {
+    [voiceSelect1El, voiceSelect2El].forEach((sel) => {
+      if (!sel) return;
+      sel.innerHTML = '<option value="">Browser speech unavailable on Android WebView (use Gemini key)</option>';
+    });
+    return;
+  }
+  availableVoices = window.speechSynthesis.getVoices();
   const sorted = [...availableVoices].sort((a, b) => {
     const score = (v) => {
       let s = 0;
@@ -472,7 +495,9 @@ function loadVoices() {
     }
   });
 }
-speechSynthesis.onvoiceschanged = loadVoices;
+if (hasWebSpeech) {
+  window.speechSynthesis.onvoiceschanged = loadVoices;
+}
 loadVoices();
 
 // --- Weather (Open-Meteo) ---
@@ -545,7 +570,7 @@ useLocationBtn.addEventListener('click', () => {
 });
 fetchWeatherByCity();
 
-// --- Custom Audio & YouTube IFrame API ---
+// --- Custom Audio, Video & YouTube IFrame API ---
 uploadAudioBtn.addEventListener('click', () => audioFileInput.click());
 audioFileInput.addEventListener('change', (e) => {
   const file = e.target.files[0];
@@ -553,9 +578,22 @@ audioFileInput.addEventListener('change', (e) => {
   if (customAudioUrl) URL.revokeObjectURL(customAudioUrl);
   customAudioUrl = URL.createObjectURL(file);
   musicSourceEl.value = 'custom';
-  selectedFileNameEl.textContent = `Selected: ${file.name}`;
+  selectedFileNameEl.textContent = `Selected audio: ${file.name}`;
   syncLabels();
 });
+
+if (uploadVideoBtn && videoFileInput) {
+  uploadVideoBtn.addEventListener('click', () => videoFileInput.click());
+  videoFileInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (customVideoUrl) URL.revokeObjectURL(customVideoUrl);
+    customVideoUrl = URL.createObjectURL(file);
+    musicSourceEl.value = 'video';
+    selectedFileNameEl.textContent = `Selected video: ${file.name}`;
+    syncLabels();
+  });
+}
 
 function extractYouTubeId(input) {
   const val = input.trim();
@@ -991,7 +1029,12 @@ async function speakSingleTurnGemini(turn) {
 
 function speakSingleTurnBrowser(turn) {
   return new Promise((resolve) => {
-    speechSynthesis.cancel();
+    if (!hasWebSpeech || typeof SpeechSynthesisUtterance === 'undefined') {
+      voiceStatusMsgEl.textContent = 'Offline browser speech is not supported in Android WebView — add a Gemini API key for voice.';
+      setTimeout(resolve, 2400);
+      return;
+    }
+    safeCancelSpeech();
     const utter = new SpeechSynthesisUtterance(turn.text);
     const isHost2 = turn.speaker === 'Host 2';
     const selName = isHost2 ? voiceSelect2El.value : voiceSelect1El.value;
@@ -1003,7 +1046,7 @@ function speakSingleTurnBrowser(turn) {
     utter.pitch = isHost2 ? parseFloat(voicePitchEl.value) : 1.0;
     utter.onend = resolve;
     utter.onerror = resolve;
-    speechSynthesis.speak(utter);
+    window.speechSynthesis.speak(utter);
   });
 }
 
@@ -1041,7 +1084,7 @@ async function playDialogueTurns(turns, onComplete) {
 
 previewVoiceBtn.addEventListener('click', async () => {
   playbackCancelled = true;
-  speechSynthesis.cancel();
+  safeCancelSpeech();
   if (activeSpeechAudio) { activeSpeechAudio.pause(); activeSpeechAudio = null; }
   const turns = await generateDynamicTurns();
   playDialogueTurns(turns, () => {
@@ -1068,6 +1111,7 @@ function fadeYouTubeVolume(targetPercent, durationMs) {
 
 function startBuiltInSynth(targetVol, fadeMs) {
   audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
   masterGain = audioCtx.createGain();
   masterGain.gain.setValueAtTime(0.01, audioCtx.currentTime);
   masterGain.gain.linearRampToValueAtTime(targetVol * 0.35, audioCtx.currentTime + fadeMs / 1000);
@@ -1111,6 +1155,7 @@ async function startMusic() {
 
   if (musicSourceEl.value === 'youtube') {
     const videoId = extractYouTubeId(youtubeUrlEl.value);
+    const showVisual = !showVideoVisualEl || showVideoVisualEl.checked;
     if (videoId) {
       await loadYouTubeApi();
       if (ytApiReady && window.YT && window.YT.Player) {
@@ -1118,11 +1163,15 @@ async function startMusic() {
           await new Promise((resolve, reject) => {
             const timeout = setTimeout(() => reject(new Error('YouTube load timeout')), 5000);
             if (ytPlayer && typeof ytPlayer.destroy === 'function') ytPlayer.destroy();
+            if (showVisual && overlayMediaBgEl && ytPlayerMountEl) {
+              overlayMediaBgEl.classList.remove('hidden');
+              ytPlayerMountEl.classList.add('visual-active');
+            }
             ytPlayer = new YT.Player('ytPlayerMount', {
-              height: '1',
-              width: '1',
+              height: showVisual ? '100%' : '1',
+              width: showVisual ? '100%' : '1',
               videoId,
-              playerVars: { autoplay: 1, controls: 0, loop: 1, playlist: videoId },
+              playerVars: { autoplay: 1, controls: 0, playsinline: 1, loop: 1, playlist: videoId },
               events: {
                 onReady: (e) => {
                   clearTimeout(timeout);
@@ -1130,7 +1179,7 @@ async function startMusic() {
                   e.target.playVideo();
                   ytPlaying = true;
                   fadeYouTubeVolume(Math.round(targetVol * 100), fadeMs);
-                  youtubeStatusEl.textContent = `Playing YouTube audio (${videoId})`;
+                  youtubeStatusEl.textContent = `Playing YouTube ${showVisual ? 'video' : 'audio'} (${videoId})`;
                   resolve();
                 },
                 onError: () => {
@@ -1142,12 +1191,29 @@ async function startMusic() {
           });
           return;
         } catch (err) {
+          if (overlayMediaBgEl) overlayMediaBgEl.classList.add('hidden');
+          if (ytPlayerMountEl) ytPlayerMountEl.classList.remove('visual-active');
           youtubeStatusEl.textContent = `YouTube fallback (${err.message}) — playing built-in synth.`;
         }
       }
     } else {
       youtubeStatusEl.textContent = 'Invalid YouTube URL — playing built-in synth fallback.';
     }
+  }
+
+  if (musicSourceEl.value === 'video' && customVideoUrl && bgVideoEl) {
+    const showVisual = !showVideoVisualEl || showVideoVisualEl.checked;
+    bgVideoEl.src = customVideoUrl;
+    bgVideoEl.volume = 0.02;
+    bgVideoEl.muted = false;
+    if (showVisual && overlayMediaBgEl) {
+      overlayMediaBgEl.classList.remove('hidden');
+      bgVideoEl.classList.remove('hidden');
+    }
+    bgVideoEl.play().catch(() => {});
+    videoPlaying = true;
+    fadeVolume(bgVideoEl, targetVol, fadeMs);
+    return;
   }
 
   if (musicSourceEl.value === 'custom' && customAudioUrl) {
@@ -1168,6 +1234,7 @@ function setMusicDuck(ducked) {
   const desired = ducked ? targetVol * duckRatio : targetVol;
 
   if (ytPlaying && ytPlayer) fadeYouTubeVolume(Math.round(desired * 100), 700);
+  if (videoPlaying && bgVideoEl) fadeVolume(bgVideoEl, desired, 700);
   if (customAudioEl) fadeVolume(customAudioEl, desired, 700);
   if (audioCtx && masterGain) {
     masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
@@ -1193,6 +1260,14 @@ function stopMusic() {
     try { ytPlayer.stopVideo(); } catch (_) {}
   }
   ytPlaying = false;
+  if (bgVideoEl) {
+    bgVideoEl.pause();
+    bgVideoEl.removeAttribute('src');
+    bgVideoEl.classList.add('hidden');
+  }
+  videoPlaying = false;
+  if (overlayMediaBgEl) overlayMediaBgEl.classList.add('hidden');
+  if (ytPlayerMountEl) ytPlayerMountEl.classList.remove('visual-active');
   if (customAudioEl) { customAudioEl.pause(); customAudioEl = null; }
   if (synthInterval) { clearInterval(synthInterval); synthInterval = null; }
   if (audioCtx) { audioCtx.close(); audioCtx = null; }
@@ -1227,7 +1302,7 @@ async function triggerAlarm() {
 function stopAlarm() {
   alarmRinging = false;
   playbackCancelled = true;
-  speechSynthesis.cancel();
+  safeCancelSpeech();
   if (activeSpeechAudio) {
     activeSpeechAudio.pause();
     activeSpeechAudio = null;

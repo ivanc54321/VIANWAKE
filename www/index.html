@@ -12,7 +12,7 @@
       <div class="brand">
         <span class="brand-dot"></span>
         <h1>WakeAI</h1>
-        <span class="version-pill" id="appVersionBadge">v1.0.0</span>
+        <span class="version-pill" id="appVersionBadge">v1.0.1</span>
       </div>
       <div class="top-right">
         <button id="checkUpdateBtn" class="btn btn-secondary btn-sm" type="button">Check Updates</button>
@@ -62,12 +62,19 @@
             <select id="musicSource">
               <option value="builtin">Built-in: Morning Sunrise (Ambient)</option>
               <option value="custom">Custom Audio File (MP3 / WAV)</option>
-              <option value="youtube">YouTube URL (Auto-Ducking + Fallback)</option>
+              <option value="video">Custom Video File (MP4 / WebM — Audio + Visual)</option>
+              <option value="youtube">YouTube URL (Audio + Visual)</option>
             </select>
             <input type="file" id="audioFileInput" accept="audio/*" hidden />
-            <button id="uploadAudioBtn" class="btn btn-secondary" type="button">Choose File</button>
+            <button id="uploadAudioBtn" class="btn btn-secondary" type="button">Choose Audio</button>
+            <input type="file" id="videoFileInput" accept="video/*" hidden />
+            <button id="uploadVideoBtn" class="btn btn-secondary" type="button">Choose Video</button>
           </div>
           <small id="selectedFileName" class="muted">Using built-in gentle sunrise synth</small>
+          <label class="checkbox-label">
+            <input type="checkbox" id="showVideoVisual" checked />
+            <span>Show video visual behind alarm</span>
+          </label>
         </div>
 
         <div id="youtubePanel" class="sub-panel hidden">
@@ -76,7 +83,6 @@
             <input type="text" id="youtubeUrl" placeholder="https://www.youtube.com/watch?v=..." />
           </div>
           <small id="youtubeStatus" class="muted">Plays with smooth fade-in &amp; ducking. Falls back to built-in synth if offline or embed-blocked.</small>
-          <div id="ytPlayerMount" class="yt-mount"></div>
         </div>
 
         <div class="sliders-grid">
@@ -382,6 +388,11 @@
 
   <!-- Active Alarm Overlay -->
   <div id="alarmOverlay" class="overlay hidden">
+    <div id="overlayMediaBg" class="overlay-media-bg hidden">
+      <video id="bgVideoEl" class="bg-video hidden" playsinline loop></video>
+      <div id="ytPlayerMount" class="yt-mount"></div>
+      <div class="overlay-scrim"></div>
+    </div>
     <div class="overlay-card">
       <div class="overlay-time" id="overlayTime">07:00</div>
       <p class="overlay-status" id="overlayStatus">Playing wake-up music...</p>
