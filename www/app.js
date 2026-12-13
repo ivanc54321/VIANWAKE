@@ -1,10 +1,19 @@
 // WakeAI — ElevenLabs, OpenAI (ChatGPT) TTS, Gemini 3.8 Flash TTS, YouTube Music + Ducking, AI Rephrase, Weather, Tasks & Gym
 
-const APP_VERSION = '1.0.2';
+const APP_VERSION = '1.0.3';
 const hasWebSpeech = typeof window !== 'undefined' && 'speechSynthesis' in window && Boolean(window.speechSynthesis);
+function getNativeTTS() {
+  return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.TextToSpeech
+    ? window.Capacitor.Plugins.TextToSpeech
+    : null;
+}
 function safeCancelSpeech() {
   if (hasWebSpeech) {
     try { window.speechSynthesis.cancel(); } catch (_) {}
+  }
+  const nativeTts = getNativeTTS();
+  if (nativeTts && typeof nativeTts.stop === 'function') {
+    try { nativeTts.stop().catch(() => {}); } catch (_) {}
   }
 }
 const liveClockEl = document.getElementById('liveClock');
@@ -133,6 +142,35 @@ let activeSpeechAudio = null;
 let audioCtx = null;
 let masterGain = null;
 let synthInterval = null;
+let speechCtx = null;
+let activeSpeechSource = null;
+
+function unlockSpeechAudio() {
+  if (!speechCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) speechCtx = new AC();
+  }
+  if (speechCtx && speechCtx.state === 'suspended') {
+    speechCtx.resume().catch(() => {});
+  }
+}
+
+async function playArrayBufferViaContext(arrayBuffer) {
+  unlockSpeechAudio();
+  if (!speechCtx) throw new Error('AudioContext unavailable');
+  const decoded = await speechCtx.decodeAudioData(arrayBuffer);
+  return new Promise((resolve) => {
+    const src = speechCtx.createBufferSource();
+    src.buffer = decoded;
+    src.connect(speechCtx.destination);
+    activeSpeechSource = src;
+    src.onended = () => {
+      activeSpeechSource = null;
+      resolve();
+    };
+    src.start(0);
+  });
+}
 
 let ytPlayer = null;
 let ytApiReady = false;
@@ -906,21 +944,28 @@ function renderTranscriptTurns(turns, activeIdx = -1) {
 }
 
 // --- Speech Engines (ElevenLabs, OpenAI, Gemini, Browser) ---
-function playAudioBlobUrl(url) {
-  return new Promise((resolve, reject) => {
-    activeSpeechAudio = new Audio(url);
-    activeSpeechAudio.onended = () => {
-      URL.revokeObjectURL(url);
-      activeSpeechAudio = null;
-      resolve();
-    };
-    activeSpeechAudio.onerror = (e) => {
-      URL.revokeObjectURL(url);
-      activeSpeechAudio = null;
-      reject(e);
-    };
-    activeSpeechAudio.play().catch(reject);
-  });
+async function playAudioBlobUrl(url) {
+  try {
+    const res = await fetch(url);
+    const buf = await res.arrayBuffer();
+    URL.revokeObjectURL(url);
+    await playArrayBufferViaContext(buf);
+  } catch (err) {
+    return new Promise((resolve, reject) => {
+      activeSpeechAudio = new Audio(url);
+      activeSpeechAudio.onended = () => {
+        URL.revokeObjectURL(url);
+        activeSpeechAudio = null;
+        resolve();
+      };
+      activeSpeechAudio.onerror = (e) => {
+        URL.revokeObjectURL(url);
+        activeSpeechAudio = null;
+        reject(e);
+      };
+      activeSpeechAudio.play().catch(reject);
+    });
+  }
 }
 
 async function speakSingleTurnElevenLabs(turn) {
@@ -1018,25 +1063,39 @@ async function speakSingleTurnGemini(turn) {
   }
   if (!audioPart?.data) throw new Error('No audio returned');
 
-  return new Promise((resolve, reject) => {
-    const mime = audioPart.mime_type || 'audio/wav';
-    activeSpeechAudio = new Audio(`data:${mime};base64,${audioPart.data}`);
-    activeSpeechAudio.onended = () => { activeSpeechAudio = null; resolve(); };
-    activeSpeechAudio.onerror = reject;
-    activeSpeechAudio.play().catch(reject);
-  });
+  const bin = atob(audioPart.data);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  await playArrayBufferViaContext(bytes.buffer);
 }
 
 function speakSingleTurnBrowser(turn) {
-  return new Promise((resolve) => {
+  return new Promise(async (resolve) => {
+    const isHost2 = turn.speaker === 'Host 2';
     if (!hasWebSpeech || typeof SpeechSynthesisUtterance === 'undefined') {
-      voiceStatusMsgEl.textContent = 'Offline browser speech is not supported in Android WebView — add a Gemini API key for voice.';
+      const nativeTts = getNativeTTS();
+      if (nativeTts && typeof nativeTts.speak === 'function') {
+        try {
+          voiceStatusMsgEl.textContent = `Speaking (${turn.speaker}) via Android TTS...`;
+          await nativeTts.speak({
+            text: turn.text,
+            lang: 'en-GB',
+            rate: isHost2 ? 1.05 : 0.95,
+            pitch: isHost2 ? 1.12 : 1.0,
+            category: 'playback'
+          });
+          resolve();
+          return;
+        } catch (err) {
+          console.warn('Native Android TTS error:', err);
+        }
+      }
+      voiceStatusMsgEl.textContent = 'Offline browser speech unavailable — add a Gemini API key for voice.';
       setTimeout(resolve, 2400);
       return;
     }
     safeCancelSpeech();
     const utter = new SpeechSynthesisUtterance(turn.text);
-    const isHost2 = turn.speaker === 'Host 2';
     const selName = isHost2 ? voiceSelect2El.value : voiceSelect1El.value;
     const chosen = availableVoices.find(v => v.name === selName);
     if (chosen) utter.voice = chosen;
@@ -1083,8 +1142,10 @@ async function playDialogueTurns(turns, onComplete) {
 }
 
 previewVoiceBtn.addEventListener('click', async () => {
+  unlockSpeechAudio();
   playbackCancelled = true;
   safeCancelSpeech();
+  if (activeSpeechSource) { try { activeSpeechSource.stop(); } catch (_) {} activeSpeechSource = null; }
   if (activeSpeechAudio) { activeSpeechAudio.pause(); activeSpeechAudio = null; }
   const turns = await generateDynamicTurns();
   playDialogueTurns(turns, () => {
@@ -1275,6 +1336,7 @@ function stopMusic() {
 
 // --- Alarm Lifecycle ---
 async function triggerAlarm() {
+  unlockSpeechAudio();
   alarmRinging = true;
   const now = new Date();
   overlayTimeEl.textContent = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -1303,6 +1365,10 @@ function stopAlarm() {
   alarmRinging = false;
   playbackCancelled = true;
   safeCancelSpeech();
+  if (activeSpeechSource) {
+    try { activeSpeechSource.stop(); } catch (_) {}
+    activeSpeechSource = null;
+  }
   if (activeSpeechAudio) {
     activeSpeechAudio.pause();
     activeSpeechAudio = null;
