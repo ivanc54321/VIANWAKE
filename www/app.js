@@ -1,6 +1,6 @@
 // WakeAI — ElevenLabs, OpenAI (ChatGPT) TTS, Gemini 3.8 Flash TTS, YouTube Music + Ducking, AI Rephrase, Weather, Tasks & Gym
 
-const APP_VERSION = '1.0.4';
+const APP_VERSION = '1.0.5';
 const hasWebSpeech = typeof window !== 'undefined' && 'speechSynthesis' in window && Boolean(window.speechSynthesis);
 function getNativeTTS() {
   return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.TextToSpeech
@@ -396,7 +396,7 @@ function updateClock() {
   const mm = String(now.getMinutes()).padStart(2, '0');
   const ss = String(now.getSeconds()).padStart(2, '0');
   const currentHM = `${hh}:${mm}`;
-  liveClockEl.textContent = `${currentHM}:${ss}`;
+  liveClockEl.textContent = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true });
 
   const todayDay = String(now.getDay());
   const isDayEnabled = [...dayPills].some(p => p.classList.contains('active') && p.dataset.day === todayDay);
@@ -820,10 +820,25 @@ async function callTextAI(prompt) {
   throw new Error('No OpenAI or Gemini API key set for AI writing');
 }
 
-// --- Placeholder Resolver ({time}, {date}) ---
+// --- 12-Hour Time Helpers & Placeholder Resolver ({time}, {date}) ---
+function formatSpokenTime12(date = new Date()) {
+  let h = date.getHours();
+  const m = date.getMinutes();
+  const ampm = h >= 12 ? 'pm' : 'am';
+  h = h % 12 || 12;
+  return m === 0 ? `${h} ${ampm}` : `${h}:${String(m).padStart(2, '0')} ${ampm}`;
+}
+
+function formatHm12(hmStr) {
+  const [hh, mm] = (hmStr || '07:00').split(':').map(Number);
+  const ampm = hh >= 12 ? 'pm' : 'am';
+  const h = hh % 12 || 12;
+  return mm === 0 ? `${h} ${ampm}` : `${h}:${String(mm).padStart(2, '0')} ${ampm}`;
+}
+
 function resolveScriptPlaceholders(text) {
   const now = new Date();
-  const timeStr = now.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
+  const timeStr = formatSpokenTime12(now);
   const dateStr = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   return text.replace(/\{time\}/gi, timeStr).replace(/\{date\}/gi, dateStr);
 }
@@ -855,7 +870,7 @@ rephraseBtn.addEventListener('click', async () => {
 function buildLocalTurns() {
   const turns = [];
   const now = new Date();
-  const timeStr = now.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
+  const timeStr = formatSpokenTime12(now);
   const dateStr = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   const openTasks = googleTasks.filter(t => !t.done);
   const extra = extraContextEl.value.trim();
@@ -868,7 +883,7 @@ function buildLocalTurns() {
     if (includeTimeDateEl.checked) rest.push(`Today's ${dateStr}.`);
     if (includeWeatherEl.checked && weatherSummaryText) rest.push(weatherSummaryText);
     if (includeScheduleEl.checked && scheduleItems.length) {
-      rest.push(`On your schedule: ${scheduleItems.map(i => `${i.time}, ${i.title}`).join('. ')}.`);
+      rest.push(`On your schedule: ${scheduleItems.map(i => `${formatHm12(i.time)}, ${i.title}`).join('. ')}.`);
     }
     if (includeTasksEl.checked && openTasks.length) {
       rest.push(`Your Google Tasks: ${openTasks.map(t => t.title).join(', ')}.`);
@@ -894,7 +909,7 @@ function buildLocalTurns() {
     const more = scheduleItems.length > 1 ? ` and ${scheduleItems.length - 1} more after that` : '';
     turns.push({
       speaker: 'Host 2',
-      text: `Once you're out and dressed, first up is ${first.title} at ${first.time}${more}. Grab a big glass of water first though—your brain will thank you.`
+      text: `Once you're out and dressed, first up is ${first.title} at ${formatHm12(first.time)}${more}. Grab a big glass of water first though—your brain will thank you.`
     });
   }
 
@@ -921,7 +936,7 @@ async function generateDynamicTurns() {
   }
 
   const now = new Date();
-  const timeStr = now.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
+  const timeStr = formatSpokenTime12(now);
   const dateStr = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   const openTasks = googleTasks.filter(t => !t.done).map(t => t.title);
 
@@ -939,7 +954,7 @@ Rules:
 - Include ONLY the enabled details:
   - Time & Date: ${includeTimeDateEl.checked ? `${timeStr}, ${dateStr}` : 'skip'}
   - Weather: ${includeWeatherEl.checked && weatherSummaryText ? weatherSummaryText : 'skip'}
-  - Schedule: ${includeScheduleEl.checked && scheduleItems.length ? scheduleItems.map(i => `${i.time} ${i.title}`).join('; ') : 'skip'}
+  - Schedule: ${includeScheduleEl.checked && scheduleItems.length ? scheduleItems.map(i => `${formatHm12(i.time)} ${i.title}`).join('; ') : 'skip'}
   - Google Tasks: ${includeTasksEl.checked && openTasks.length ? openTasks.join('; ') : 'skip'}
   - Gym Motivation: ${includeGymEl.checked ? gymFocusEl.value : 'skip'}
   - Extra Personal Context: ${extraContextEl.value.trim() || 'none'}
@@ -1398,7 +1413,7 @@ async function triggerAlarm() {
   unlockSpeechAudio();
   alarmRinging = true;
   const now = new Date();
-  overlayTimeEl.textContent = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  overlayTimeEl.textContent = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }).toLowerCase();
   overlayStatusEl.textContent = 'Playing wake-up music...';
   snoozeBtn.textContent = `Snooze ${snoozeMinsEl.value}m`;
   alarmOverlayEl.classList.remove('hidden');
@@ -1438,7 +1453,7 @@ function stopAlarm() {
 
 toggleAlarmBtn.addEventListener('click', () => {
   alarmActive = !alarmActive;
-  alarmStatusEl.textContent = alarmActive ? `Set for ${alarmTimeEl.value}` : 'Alarm Off';
+  alarmStatusEl.textContent = alarmActive ? `Set for ${formatHm12(alarmTimeEl.value)}` : 'Alarm Off';
   alarmStatusEl.classList.toggle('active', alarmActive);
   toggleAlarmBtn.textContent = alarmActive ? 'Cancel Alarm' : 'Set Alarm';
 });
@@ -1454,7 +1469,7 @@ snoozeBtn.addEventListener('click', () => {
   const mm = String(snoozeDate.getMinutes()).padStart(2, '0');
   alarmTimeEl.value = `${hh}:${mm}`;
   alarmActive = true;
-  alarmStatusEl.textContent = `Snoozed until ${hh}:${mm}`;
+  alarmStatusEl.textContent = `Snoozed until ${formatHm12(`${hh}:${mm}`)}`;
   alarmStatusEl.classList.add('active');
   toggleAlarmBtn.textContent = 'Cancel Alarm';
 });
