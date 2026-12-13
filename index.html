@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WakeAI — Voice & Music Alarm</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <h1>WakeAI</h1>
+        <span class="version-pill" id="appVersionBadge">v1.0.0</span>
+      </div>
+      <div class="top-right">
+        <button id="checkUpdateBtn" class="btn btn-secondary btn-sm" type="button">Check Updates</button>
+        <span class="save-pill saved" id="saveStatus">Saved</span>
+        <button id="saveSettingsBtn" class="btn btn-primary btn-sm" type="button">Save Settings</button>
+        <div class="weather-pill" id="weatherPill">Weather: Not set</div>
+        <div class="clock-pill" id="liveClock">--:--:--</div>
+      </div>
+    </header>
+
+    <div id="updateBanner" class="update-banner hidden">
+      <div id="updateBannerText">Update available!</div>
+      <div class="row-gap">
+        <input type="text" id="githubRepoInput" placeholder="owner/repo (e.g. ivan/wakeai)" class="repo-input" />
+        <a id="downloadUpdateLink" href="#" target="_blank" class="btn btn-accent btn-sm hidden">Download &amp; Install APK</a>
+        <button id="closeUpdateBannerBtn" class="btn btn-secondary btn-sm" type="button">×</button>
+      </div>
+    </div>
+
+    <main class="grid-layout">
+      <!-- Alarm & Audio Card -->
+      <section class="card alarm-card">
+        <div class="card-header">
+          <h2>Alarm &amp; Audio</h2>
+          <span class="status-badge" id="alarmStatus">Alarm Off</span>
+        </div>
+
+        <div class="time-picker-row">
+          <input type="time" id="alarmTime" value="07:00" />
+          <button id="toggleAlarmBtn" class="btn btn-primary">Set Alarm</button>
+          <button id="testNowBtn" class="btn btn-accent">Test Now</button>
+        </div>
+
+        <div class="days-row" id="daysRow">
+          <button type="button" class="day-pill active" data-day="1">Mon</button>
+          <button type="button" class="day-pill active" data-day="2">Tue</button>
+          <button type="button" class="day-pill active" data-day="3">Wed</button>
+          <button type="button" class="day-pill active" data-day="4">Thu</button>
+          <button type="button" class="day-pill active" data-day="5">Fri</button>
+          <button type="button" class="day-pill" data-day="6">Sat</button>
+          <button type="button" class="day-pill" data-day="0">Sun</button>
+        </div>
+
+        <div class="field-group">
+          <label for="musicSource">Wake-Up Music</label>
+          <div class="row-gap">
+            <select id="musicSource">
+              <option value="builtin">Built-in: Morning Sunrise (Ambient)</option>
+              <option value="custom">Custom Audio File (MP3 / WAV)</option>
+              <option value="youtube">YouTube URL (Auto-Ducking + Fallback)</option>
+            </select>
+            <input type="file" id="audioFileInput" accept="audio/*" hidden />
+            <button id="uploadAudioBtn" class="btn btn-secondary" type="button">Choose File</button>
+          </div>
+          <small id="selectedFileName" class="muted">Using built-in gentle sunrise synth</small>
+        </div>
+
+        <div id="youtubePanel" class="sub-panel hidden">
+          <div class="field-group">
+            <label for="youtubeUrl">YouTube URL or Video ID</label>
+            <input type="text" id="youtubeUrl" placeholder="https://www.youtube.com/watch?v=..." />
+          </div>
+          <small id="youtubeStatus" class="muted">Plays with smooth fade-in &amp; ducking. Falls back to built-in synth if offline or embed-blocked.</small>
+          <div id="ytPlayerMount" class="yt-mount"></div>
+        </div>
+
+        <div class="sliders-grid">
+          <div class="field-group">
+            <label for="musicVol">Music Volume <span id="musicVolVal">80%</span></label>
+            <input type="range" id="musicVol" min="0" max="100" value="80" />
+          </div>
+          <div class="field-group">
+            <label for="duckVol">Ducking Level <span id="duckVolVal">22%</span></label>
+            <input type="range" id="duckVol" min="5" max="60" value="22" />
+          </div>
+          <div class="field-group">
+            <label for="fadeDuration">Fade-In <span id="fadeDurationVal">4s</span></label>
+            <input type="range" id="fadeDuration" min="1" max="15" value="4" />
+          </div>
+          <div class="field-group">
+            <label for="voiceDelay">Voice Starts After <span id="voiceDelayVal">4s</span></label>
+            <input type="range" id="voiceDelay" min="1" max="15" value="4" />
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="snoozeMins">Snooze Duration</label>
+          <select id="snoozeMins">
+            <option value="5">5 minutes</option>
+            <option value="10" selected>10 minutes</option>
+            <option value="15">15 minutes</option>
+          </select>
+        </div>
+      </section>
+
+      <!-- Dual-Host AI Voice Card -->
+      <section class="card voice-card">
+        <div class="card-header">
+          <h2>Dual-Host Morning Show</h2>
+          <button id="previewVoiceBtn" class="btn btn-secondary btn-sm">Preview Show</button>
+        </div>
+
+        <div class="toggles-row">
+          <label class="checkbox-label">
+            <input type="checkbox" id="dualHostMode" checked />
+            <span>Two-Host Mode</span>
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" id="aiScriptWriter" checked />
+            <span>Dynamic AI Script</span>
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" id="autoVaryScript" checked />
+            <span>Auto-vary each morning</span>
+          </label>
+        </div>
+
+        <div class="field-group">
+          <label for="voiceEngine">Voice Engine</label>
+          <select id="voiceEngine">
+            <option value="gemini" selected>Gemini 3.8 Flash TTS (Natural AI Voices)</option>
+            <option value="elevenlabs">ElevenLabs (Ultra-Realistic Voices)</option>
+            <option value="openai">OpenAI / ChatGPT TTS (gpt-4o-mini-tts)</option>
+            <option value="browser">Browser Speech (Offline Dual-Voice Fallback)</option>
+          </select>
+        </div>
+
+        <!-- ElevenLabs Settings -->
+        <div id="elevenlabsSettings" class="sub-panel">
+          <div class="field-group">
+            <label for="elevenApiKey">ElevenLabs API Key <span class="muted">(saved locally)</span></label>
+            <input type="password" id="elevenApiKey" placeholder="sk_..." autocomplete="off" />
+          </div>
+          <div class="sliders-grid">
+            <div class="field-group">
+              <label for="elevenVoice1">Host 1 Voice ID (British Female)</label>
+              <input type="text" id="elevenVoice1" value="pFZP5JQG7iQjIQuC4Bku" placeholder="Voice ID (e.g. Lily British)" />
+            </div>
+            <div class="field-group">
+              <label for="elevenVoice2">Host 2 Voice ID (British Female)</label>
+              <input type="text" id="elevenVoice2" value="Xb7hH8MSUJpSbSDYk0k2" placeholder="Voice ID (e.g. Alice British)" />
+            </div>
+          </div>
+          <small class="muted">Defaults: Lily (`pFZP5JQG7iQjIQuC4Bku`) &amp; Alice (`Xb7hH8MSUJpSbSDYk0k2`) — both British female. Paste any Voice ID from your ElevenLabs library.</small>
+        </div>
+
+        <!-- OpenAI Settings -->
+        <div id="openaiSettings" class="sub-panel hidden">
+          <div class="field-group">
+            <label for="openaiApiKey">OpenAI API Key <span class="muted">(saved locally; also powers AI rephrase)</span></label>
+            <input type="password" id="openaiApiKey" placeholder="sk-..." autocomplete="off" />
+          </div>
+          <div class="sliders-grid">
+            <div class="field-group">
+              <label for="openaiVoice1">Host 1 Voice</label>
+              <select id="openaiVoice1">
+                <option value="sage" selected>Sage (Calm, Warm)</option>
+                <option value="coral">Coral (Friendly, Expressive)</option>
+                <option value="nova">Nova (Bright, Clear)</option>
+                <option value="shimmer">Shimmer (Soft, Gentle)</option>
+                <option value="alloy">Alloy (Balanced)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="openaiVoice2">Host 2 Voice</label>
+              <select id="openaiVoice2">
+                <option value="coral" selected>Coral (Upbeat, Encouraging)</option>
+                <option value="nova">Nova (Bright, Energetic)</option>
+                <option value="sage">Sage (Warm, Steady)</option>
+                <option value="shimmer">Shimmer (Gentle)</option>
+              </select>
+            </div>
+          </div>
+          <div class="field-group">
+            <label for="openaiStyle">Accent &amp; Tone Instruction</label>
+            <input type="text" id="openaiStyle" value="Speak with a natural, candid British female accent—relaxed, warm, and matey." />
+          </div>
+        </div>
+
+        <!-- Gemini Settings -->
+        <div id="geminiVoiceSettings" class="sub-panel hidden">
+          <div class="field-group">
+            <label for="geminiApiKey">Gemini API Key <span class="muted">(saved locally; also powers AI rephrase)</span></label>
+            <input type="password" id="geminiApiKey" placeholder="AIza..." autocomplete="off" />
+          </div>
+          <div class="sliders-grid">
+            <div class="field-group">
+              <label for="geminiVoice1">Host 1 (Calm Anchor)</label>
+              <select id="geminiVoice1">
+                <option value="Aoede" selected>Aoede (Warm, Natural)</option>
+                <option value="Kore">Kore (Clear, Calm)</option>
+                <option value="Leda">Leda (Soft, Gentle)</option>
+                <option value="Zephyr">Zephyr (Bright, Friendly)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="geminiStyle1">Host 1 Tone</label>
+              <input type="text" id="geminiStyle1" value="Warm, candid, matey British female host" />
+            </div>
+          </div>
+          <div class="sliders-grid" id="geminiHost2Row">
+            <div class="field-group">
+              <label for="geminiVoice2">Host 2 (Co-Host / Hype)</label>
+              <select id="geminiVoice2">
+                <option value="Zephyr" selected>Zephyr (Bright, Encouraging)</option>
+                <option value="Kore">Kore (Upbeat, Clear)</option>
+                <option value="Aoede">Aoede (Warm, Friendly)</option>
+                <option value="Leda">Leda (Gentle, Supportive)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="geminiStyle2">Host 2 Tone</label>
+              <input type="text" id="geminiStyle2" value="Cheeky, upbeat, candid British female co-host giving friendly suggestions" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Browser Fallback Settings -->
+        <div id="browserVoiceSettings" class="sub-panel hidden">
+          <div class="sliders-grid">
+            <div class="field-group">
+              <label for="voiceSelect1">Host 1 Browser Voice</label>
+              <select id="voiceSelect1"></select>
+            </div>
+            <div class="field-group">
+              <label for="voiceSelect2">Host 2 Browser Voice</label>
+              <select id="voiceSelect2"></select>
+            </div>
+          </div>
+          <div class="sliders-grid">
+            <div class="field-group">
+              <label for="voiceRate">Speed <span id="voiceRateVal">0.95x</span></label>
+              <input type="range" id="voiceRate" min="0.7" max="1.3" step="0.05" value="0.95" />
+            </div>
+            <div class="field-group">
+              <label for="voicePitch">Host 2 Pitch Boost <span id="voicePitchVal">1.08</span></label>
+              <input type="range" id="voicePitch" min="0.9" max="1.3" step="0.02" value="1.08" />
+            </div>
+          </div>
+        </div>
+
+        <small id="voiceStatusMsg" class="muted">Add an ElevenLabs, OpenAI, or Gemini key for natural AI voices. Without a key, falls back to browser speech.</small>
+
+        <div class="field-group">
+          <div class="card-header">
+            <label for="wakeScript">Host 1 Opening Script</label>
+            <button id="rephraseBtn" class="btn btn-secondary btn-sm" type="button">Rephrase with AI</button>
+          </div>
+          <textarea id="wakeScript" rows="3">Wakey, wakey Ivan, it's {time}. Switch the boiler on first, then get straight into the shower—no faffing about, it'll wake you right up.</textarea>
+        </div>
+
+        <div class="toggles-row">
+          <label class="checkbox-label">
+            <input type="checkbox" id="includeTimeDate" checked />
+            <span>Time &amp; date</span>
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" id="includeWeather" checked />
+            <span>Weather</span>
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" id="includeSchedule" checked />
+            <span>Schedule</span>
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" id="includeTasks" checked />
+            <span>Google Tasks</span>
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" id="includeGym" checked />
+            <span>Gym Motivation</span>
+          </label>
+        </div>
+      </section>
+
+      <!-- Extra Context & Gym Motivation Card -->
+      <section class="card context-card">
+        <div class="card-header">
+          <h2>Extra Context &amp; Gym Motivation</h2>
+          <span class="status-badge active">Used by Host 2</span>
+        </div>
+
+        <div class="sliders-grid">
+          <div class="field-group">
+            <label for="gymFocus">Today's Gym Focus</label>
+            <select id="gymFocus">
+              <option value="Push day (chest, shoulders, triceps)">Push Day</option>
+              <option value="Pull day (back and biceps)">Pull Day</option>
+              <option value="Leg day">Leg Day</option>
+              <option value="Full body workout">Full Body</option>
+              <option value="Cardio and conditioning">Cardio</option>
+              <option value="Rest and active recovery">Rest / Recovery</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="gymTone">Motivation Style</label>
+            <select id="gymTone">
+              <option value="warm and encouraging">Warm &amp; Encouraging</option>
+              <option value="playful and energetic">Playful &amp; Energetic</option>
+              <option value="focused and disciplined">Focused Coach</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <div class="card-header">
+            <label for="extraContext">Personal Context &amp; Notes <span class="muted">(keep adding anything you want them to know)</span></label>
+            <button id="saveNoteBtn" class="btn btn-secondary btn-sm" type="button">Save Note to History</button>
+          </div>
+          <textarea id="extraContext" rows="3" placeholder="e.g., Remind me to drink water before coffee. I'm building my WakeAI app this week. Suggest a quick healthy breakfast if it's cold outside."></textarea>
+        </div>
+
+        <div class="field-group">
+          <label>Previous Notes <span class="muted">(click Use to restore)</span></label>
+          <ul id="notesHistoryList" class="notes-history"></ul>
+        </div>
+      </section>
+
+      <!-- Local Weather Card -->
+      <section class="card weather-card">
+        <div class="card-header">
+          <h2>Local Weather</h2>
+          <button id="useLocationBtn" class="btn btn-secondary btn-sm" type="button">Use My Location</button>
+        </div>
+        <div class="row-gap">
+          <input type="text" id="cityInput" placeholder="Enter city or area (e.g., Westwood Cross, Kent, UK)" value="Westwood Cross, Kent, UK" />
+          <select id="tempUnit">
+            <option value="celsius">°C</option>
+            <option value="fahrenheit">°F</option>
+          </select>
+          <button id="fetchWeatherBtn" class="btn btn-primary btn-sm" type="button">Update</button>
+        </div>
+        <div id="weatherDetails" class="weather-details muted">Loading weather...</div>
+      </section>
+
+      <!-- Google Tasks Card -->
+      <section class="card tasks-card">
+        <div class="card-header">
+          <h2>Google Tasks</h2>
+          <span class="status-badge">Synced on Export</span>
+        </div>
+        <div class="add-event-row">
+          <input type="text" id="taskInput" placeholder="Add a task (e.g., Pack gym bag, Reply to email...)" />
+          <button id="addTaskBtn" class="btn btn-primary btn-sm" type="button">Add</button>
+        </div>
+        <ul id="tasksList" class="schedule-list"></ul>
+      </section>
+
+      <!-- Morning Schedule Card -->
+      <section class="card schedule-card">
+        <div class="card-header">
+          <h2>Morning Schedule / Calendar</h2>
+          <div class="row-gap">
+            <input type="file" id="icsInput" accept=".ics" hidden />
+            <button id="importIcsBtn" class="btn btn-secondary btn-sm" type="button">Import .ics</button>
+          </div>
+        </div>
+        <div class="add-event-row">
+          <input type="time" id="eventTime" value="09:00" />
+          <input type="text" id="eventTitle" placeholder="e.g., Team standup, Dentist, Gym..." />
+          <button id="addEventBtn" class="btn btn-primary btn-sm" type="button">Add</button>
+        </div>
+        <ul id="scheduleList" class="schedule-list"></ul>
+      </section>
+    </main>
+  </div>
+
+  <!-- Active Alarm Overlay -->
+  <div id="alarmOverlay" class="overlay hidden">
+    <div class="overlay-card">
+      <div class="overlay-time" id="overlayTime">07:00</div>
+      <p class="overlay-status" id="overlayStatus">Playing wake-up music...</p>
+      <div class="overlay-transcript" id="overlayTranscript"></div>
+      <div class="overlay-actions">
+        <button id="snoozeBtn" class="btn btn-secondary btn-lg">Snooze</button>
+        <button id="dismissBtn" class="btn btn-danger btn-lg">Dismiss</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
