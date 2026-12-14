@@ -1,6 +1,6 @@
 // WakeAI — ElevenLabs, OpenAI (ChatGPT) TTS, Gemini 3.8 Flash TTS, YouTube Music + Ducking, AI Rephrase, Weather, Tasks & Gym
 
-const APP_VERSION = '1.1.4';
+const APP_VERSION = '1.1.5';
 const hasWebSpeech = typeof window !== 'undefined' && 'speechSynthesis' in window && Boolean(window.speechSynthesis);
 function getNativeTTS() {
   return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.TextToSpeech
@@ -102,6 +102,15 @@ const snoozeMinsEl = document.getElementById('snoozeMins');
 const dualHostModeEl = document.getElementById('dualHostMode');
 const aiScriptWriterEl = document.getElementById('aiScriptWriter');
 const autoVaryScriptEl = document.getElementById('autoVaryScript');
+const aiChooseOpenerEl = document.getElementById('aiChooseOpener');
+const wakeScriptGroupEl = document.getElementById('wakeScriptGroup');
+const userNameInputEl = document.getElementById('userNameInput');
+const host1NameInputEl = document.getElementById('host1NameInput');
+const host2NameInputEl = document.getElementById('host2NameInput');
+const showMoodEl = document.getElementById('showMood');
+const briefingLengthEl = document.getElementById('briefingLength');
+const testHost1Btn = document.getElementById('testHost1Btn');
+const testHost2Btn = document.getElementById('testHost2Btn');
 const voiceEngineEl = document.getElementById('voiceEngine');
 
 const elevenlabsSettingsEl = document.getElementById('elevenlabsSettings');
@@ -408,6 +417,12 @@ function saveSettings(snapshotNote = false) {
     dualHostMode: dualHostModeEl.checked,
     aiScriptWriter: aiScriptWriterEl.checked,
     autoVaryScript: autoVaryScriptEl.checked,
+    aiChooseOpener: aiChooseOpenerEl ? aiChooseOpenerEl.checked : false,
+    userName: userNameInputEl ? userNameInputEl.value.trim() : 'Ivan',
+    host1Name: host1NameInputEl ? host1NameInputEl.value.trim() : 'Lily',
+    host2Name: host2NameInputEl ? host2NameInputEl.value.trim() : 'Alice',
+    showMood: showMoodEl ? showMoodEl.value : 'warm, candid, matey British',
+    briefingLength: briefingLengthEl ? briefingLengthEl.value : 'medium',
     voiceEngine: voiceEngineEl.value,
     elevenApiKey: elevenApiKeyEl.value,
     elevenVoice1: elevenVoice1El.value,
@@ -497,6 +512,12 @@ function loadSettings() {
     if (typeof s.dualHostMode === 'boolean') dualHostModeEl.checked = s.dualHostMode;
     if (typeof s.aiScriptWriter === 'boolean') aiScriptWriterEl.checked = s.aiScriptWriter;
     if (typeof s.autoVaryScript === 'boolean') autoVaryScriptEl.checked = s.autoVaryScript;
+    if (typeof s.aiChooseOpener === 'boolean' && aiChooseOpenerEl) aiChooseOpenerEl.checked = s.aiChooseOpener;
+    if (s.userName && userNameInputEl) userNameInputEl.value = s.userName;
+    if (s.host1Name && host1NameInputEl) host1NameInputEl.value = s.host1Name;
+    if (s.host2Name && host2NameInputEl) host2NameInputEl.value = s.host2Name;
+    if (s.showMood && showMoodEl) showMoodEl.value = s.showMood;
+    if (s.briefingLength && briefingLengthEl) briefingLengthEl.value = s.briefingLength;
     if (rawV6 && s.voiceEngine) voiceEngineEl.value = s.voiceEngine;
     else if (!s.elevenApiKey && !s.openaiApiKey) voiceEngineEl.value = 'gemini';
     else if (s.voiceEngine) voiceEngineEl.value = s.voiceEngine;
@@ -657,12 +678,16 @@ function syncLabels() {
   geminiVoiceSettingsEl.classList.toggle('hidden', eng !== 'gemini' && eng !== 'gemini_live');
   browserVoiceSettingsEl.classList.toggle('hidden', eng !== 'browser');
   geminiHost2RowEl.classList.toggle('hidden', !dualHostModeEl.checked || eng === 'gemini_live');
+  if (wakeScriptGroupEl && aiChooseOpenerEl) {
+    wakeScriptGroupEl.style.opacity = aiChooseOpenerEl.checked ? '0.55' : '1';
+  }
 }
 syncLabels();
 
 [
   musicSourceEl, youtubeUrlEl, showVideoVisualEl, musicVolEl, duckVolEl, fadeDurationEl, voiceDelayEl, voiceBoostEl, snoozeMinsEl,
-  dualHostModeEl, aiScriptWriterEl, autoVaryScriptEl, voiceEngineEl,
+  dualHostModeEl, aiScriptWriterEl, autoVaryScriptEl, aiChooseOpenerEl,
+  userNameInputEl, host1NameInputEl, host2NameInputEl, showMoodEl, briefingLengthEl, voiceEngineEl,
   elevenApiKeyEl, elevenVoice1El, elevenVoice2El,
   openaiApiKeyEl, openaiVoice1El, openaiVoice2El, openaiStyleEl,
   geminiApiKeyEl, geminiVoice1El, geminiStyle1El, geminiVoice2El, geminiStyle2El,
@@ -740,11 +765,42 @@ let availableVoices = [];
 const isMaleName = (name) => /\b(george|ryan|daniel|oliver|arthur|david|mark|james|thomas|richard|male)\b/i.test(name);
 const isFemaleName = (name) => /\b(female|libby|sonia|hazel|susan|kate|serena|martha|maisie|alice|lily|emma|amy)\b/i.test(name);
 
-function loadVoices() {
+async function loadVoices() {
   if (!hasWebSpeech) {
+    const nativeTts = getNativeTTS();
+    if (nativeTts && typeof nativeTts.getSupportedVoices === 'function') {
+      try {
+        const res = await nativeTts.getSupportedVoices();
+        const list = res?.voices || [];
+        if (list.length > 0) {
+          const enVoices = list
+            .map((v, idx) => ({ idx, name: v.name || `Voice ${idx + 1}`, lang: (v.lang || '').replace('_', '-') }))
+            .sort((a, b) => {
+              const score = (x) => (x.lang.toLowerCase().startsWith('en-gb') ? 20 : x.lang.toLowerCase().startsWith('en') ? 10 : 0) + (!isMaleName(x.name) ? 5 : 0);
+              return score(b) - score(a);
+            });
+          [voiceSelect1El, voiceSelect2El].forEach((sel, sIdx) => {
+            if (!sel) return;
+            const prev = sel.value;
+            sel.innerHTML = '';
+            enVoices.forEach(v => {
+              const opt = document.createElement('option');
+              opt.value = String(v.idx);
+              opt.textContent = `${v.name} (${v.lang || 'default'})`;
+              sel.appendChild(opt);
+            });
+            if (prev && [...sel.options].some(o => o.value === prev)) sel.value = prev;
+            else if (enVoices.length > sIdx) sel.value = String(enVoices[sIdx].idx);
+          });
+          return;
+        }
+      } catch (err) {
+        console.warn('Could not load native Android TTS voices', err);
+      }
+    }
     [voiceSelect1El, voiceSelect2El].forEach((sel) => {
       if (!sel) return;
-      sel.innerHTML = '<option value="">Browser speech unavailable on Android WebView (use Gemini key)</option>';
+      sel.innerHTML = '<option value="">Default System Voice</option>';
     });
     return;
   }
@@ -764,6 +820,8 @@ function loadVoices() {
   const gbFemales = sorted.filter(v => v.lang.startsWith('en-GB') && !isMaleName(v.name));
 
   [voiceSelect1El, voiceSelect2El].forEach((sel, idx) => {
+    if (!sel) return;
+    const prev = sel.value;
     sel.innerHTML = '';
     sorted.forEach(v => {
       const opt = document.createElement('option');
@@ -771,14 +829,13 @@ function loadVoices() {
       opt.textContent = `${v.name} (${v.lang})`;
       sel.appendChild(opt);
     });
-    if (idx === 0 && gbFemales.length > 0) {
+    if (prev && [...sel.options].some(o => o.value === prev)) {
+      sel.value = prev;
+    } else if (idx === 0 && gbFemales.length > 0) {
       sel.value = gbFemales[0].name;
     } else if (idx === 1) {
-      if (gbFemales.length > 1) {
-        sel.value = gbFemales[1].name;
-      } else if (gbFemales.length === 1) {
-        sel.value = gbFemales[0].name;
-      }
+      if (gbFemales.length > 1) sel.value = gbFemales[1].name;
+      else if (gbFemales.length === 1) sel.value = gbFemales[0].name;
     }
   });
 }
@@ -1022,21 +1079,19 @@ async function callTextAI(prompt) {
   }
 
   if (geminiKey) {
-    const res = await fetch('https://generativelanguage.googleapis.com/v1/interactions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': geminiKey
-      },
-      body: JSON.stringify({ model: 'gemini-4-hydrogen', input: prompt })
-    });
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }]
+        })
+      }
+    );
     if (!res.ok) throw new Error(`Gemini ${res.status}`);
     const data = await res.json();
-    let text = data.output_text || '';
-    if (!text && Array.isArray(data.steps)) {
-      const step = data.steps.find(s => s.type === 'model_output');
-      text = step?.content?.find(c => c.type === 'text')?.text || '';
-    }
+    const text = data.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
     return text.trim();
   }
 
@@ -1097,19 +1152,23 @@ function buildLocalTurns() {
   const dateStr = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   const openTasks = googleTasks.filter(t => !t.done);
   const extra = extraContextEl.value.trim();
+  const userName = (userNameInputEl && userNameInputEl.value.trim()) || 'Ivan';
+  const aiChooses = aiChooseOpenerEl && aiChooseOpenerEl.checked;
 
-  const opener = resolveScriptPlaceholders(wakeScriptEl.value.trim());
+  const opener = aiChooses
+    ? `Good morning ${userName}! It's ${timeStr} on ${dateStr}. Time to rise and shine—let's make today a great one!`
+    : resolveScriptPlaceholders(wakeScriptEl.value.trim());
   turns.push({ speaker: 'Host 1', text: opener });
 
   if (!dualHostModeEl.checked) {
     const rest = [];
-    if (includeTimeDateEl.checked) rest.push(`Today's ${dateStr}.`);
+    if (includeTimeDateEl.checked && !aiChooses) rest.push(`Today's ${dateStr}.`);
     if (includeWeatherEl.checked && weatherSummaryText) rest.push(weatherSummaryText);
     if (includeScheduleEl.checked && scheduleItems.length) {
       rest.push(`On your schedule: ${scheduleItems.map(i => `${formatHm12(i.time)}, ${i.title}`).join('. ')}.`);
     }
     if (includeTasksEl.checked && openTasks.length) {
-      rest.push(`Your Google Tasks: ${openTasks.map(t => t.title).join(', ')}.`);
+      rest.push(`Your tasks: ${openTasks.map(t => t.title).join(', ')}.`);
     }
     if (includeGymEl.checked) rest.push(`Today's gym focus is ${gymFocusEl.value}. Go smash it!`);
     if (extra) rest.push(`Also: ${extra}`);
@@ -1119,7 +1178,9 @@ function buildLocalTurns() {
 
   turns.push({
     speaker: 'Host 2',
-    text: `Seriously, Ivan, don't even look at your phone yet—boiler on, straight in the shower, and let the hot water do its thing.`
+    text: aiChooses
+      ? `Morning ${userName}! Grab a glass of water, stretch it out, and let's ease right into your day.`
+      : `Seriously, ${userName}, don't even look at your phone yet—boiler on, straight in the shower, and let the hot water do its thing.`
   });
 
   const timeWeather = [];
@@ -1132,13 +1193,13 @@ function buildLocalTurns() {
     const more = scheduleItems.length > 1 ? ` and ${scheduleItems.length - 1} more after that` : '';
     turns.push({
       speaker: 'Host 2',
-      text: `Once you're out and dressed, first up is ${first.title} at ${formatHm12(first.time)}${more}. Grab a big glass of water first though—your brain will thank you.`
+      text: `First up on your schedule is ${first.title} at ${formatHm12(first.time)}${more}.`
     });
   }
 
   if (includeTasksEl.checked && openTasks.length) {
     const list = openTasks.slice(0, 3).map(t => t.title).join(', ');
-    turns.push({ speaker: 'Host 1', text: `On your Google Tasks today, you've got: ${list}.` });
+    turns.push({ speaker: 'Host 1', text: `On your tasks today, you've got: ${list}.` });
   }
 
   const closingParts = [];
@@ -1148,13 +1209,13 @@ function buildLocalTurns() {
   if (extra) closingParts.push(`Oh, and quick reminder: ${extra}`);
   if (closingParts.length) turns.push({ speaker: 'Host 2', text: closingParts.join(' ') });
 
-  turns.push({ speaker: 'Host 1', text: `Right then, up you get, boiler on! Have a cracking morning, Ivan.` });
+  turns.push({ speaker: 'Host 1', text: `Right then, up you get! Have a cracking morning, ${userName}.` });
   return turns;
 }
 
 async function generateDynamicTurns() {
   const hasBrainKey = openaiApiKeyEl.value.trim() || geminiApiKeyEl.value.trim();
-  if (!hasBrainKey || !aiScriptWriterEl.checked || !dualHostModeEl.checked) {
+  if (!hasBrainKey || !aiScriptWriterEl.checked) {
     return buildLocalTurns();
   }
 
@@ -1162,29 +1223,42 @@ async function generateDynamicTurns() {
   const timeStr = formatSpokenTime12(now);
   const dateStr = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   const openTasks = googleTasks.filter(t => !t.done).map(t => t.title);
+  const userName = (userNameInputEl && userNameInputEl.value.trim()) || 'Ivan';
+  const host1Name = (host1NameInputEl && host1NameInputEl.value.trim()) || 'Lily';
+  const host2Name = (host2NameInputEl && host2NameInputEl.value.trim()) || 'Alice';
+  const mood = (showMoodEl && showMoodEl.value) || 'warm, candid, matey British';
+  const len = (briefingLengthEl && briefingLengthEl.value) || 'medium';
+  const turnCountRule = len === 'short' ? '2 to 3 turns total' : len === 'long' ? '8 to 10 turns total' : '5 to 6 turns total';
+  const aiChooses = aiChooseOpenerEl && aiChooseOpenerEl.checked;
 
   const resolvedOpener = resolveScriptPlaceholders(wakeScriptEl.value.trim());
-  const openerRule = autoVaryScriptEl.checked
-    ? `Turn 1 MUST be Host 1 conveying the exact core meaning of "${resolvedOpener}" (wakey wakey Ivan, the time ${timeStr}, switch the boiler on first, then get straight into the shower), naturally phrased in a candid, casual British way.`
-    : `Turn 1 MUST be Host 1 saying this exact text: "${resolvedOpener}"`;
+  const openerRule = aiChooses
+    ? `Turn 1 MUST be Host 1 inventing a fresh, creative, natural morning wake-up message for ${userName} at ${timeStr} tailored to today's date, weather, and mood (do NOT reuse any fixed template).`
+    : (autoVaryScriptEl.checked
+      ? `Turn 1 MUST be Host 1 conveying the exact core meaning of "${resolvedOpener}" naturally phrased in the show's mood.`
+      : `Turn 1 MUST be Host 1 saying this exact text: "${resolvedOpener}"`);
 
-  const prompt = `Write a natural, candid, NotebookLM-style back-and-forth morning wake-up show between two matey British female hosts (Host 1 and Host 2) for Ivan. Keep the vibe casual, warm, and unscripted—no stiff or corporate phrasing.
+  const hostModeRule = dualHostModeEl.checked
+    ? `Write a natural, unscripted back-and-forth morning wake-up show between two hosts (${host1Name} as "Host 1" and ${host2Name} as "Host 2") for ${userName}.`
+    : `Write a natural, unscripted solo morning wake-up briefing by ${host1Name} (all turns labeled "Host 1") for ${userName}.`;
+
+  const prompt = `${hostModeRule} Tone/mood: ${mood}.
 Rules:
-- Keep every turn short: 1 to 2 sentences max, alternating Host 1 and Host 2 (6 to 8 turns total).
+- Keep every turn short: 1 to 2 sentences max, ${turnCountRule}.
 - ${openerRule}
-- Host 1 is calm, warm, and reassuring (handles time/date, weather, tasks).
-- Host 2 is upbeat and encouraging, giving practical suggestions, banter, and gym motivation (${gymToneEl.value}).
+- Host 1 (${host1Name}) is calm, warm, and reassuring (handles time/date, weather, tasks).
+${dualHostModeEl.checked ? `- Host 2 (${host2Name}) is upbeat and encouraging, giving practical suggestions, banter, and gym motivation (${gymToneEl.value}).` : ''}
 - Include ONLY the enabled details:
   - Time & Date: ${includeTimeDateEl.checked ? `${timeStr}, ${dateStr}` : 'skip'}
   - Weather: ${includeWeatherEl.checked && weatherSummaryText ? weatherSummaryText : 'skip'}
   - Schedule: ${includeScheduleEl.checked && scheduleItems.length ? scheduleItems.map(i => `${formatHm12(i.time)} ${i.title}`).join('; ') : 'skip'}
-  - Google Tasks: ${includeTasksEl.checked && openTasks.length ? openTasks.join('; ') : 'skip'}
+  - Tasks: ${includeTasksEl.checked && openTasks.length ? openTasks.join('; ') : 'skip'}
   - Gym Motivation: ${includeGymEl.checked ? gymFocusEl.value : 'skip'}
   - Extra Personal Context: ${extraContextEl.value.trim() || 'none'}
-Return ONLY a JSON array of objects: [{"speaker": "Host 1", "text": "..."}, {"speaker": "Host 2", "text": "..."}]. No markdown fences.`;
+Return ONLY a JSON array of objects: [{"speaker": "Host 1", "text": "..."}]. Use ONLY "Host 1" and "Host 2" as speaker values. No markdown fences.`;
 
   try {
-    voiceStatusMsgEl.textContent = 'Writing fresh two-host morning script...';
+    voiceStatusMsgEl.textContent = 'Writing fresh morning script...';
     const raw = await callTextAI(prompt);
     const cleaned = raw.replace(/```json|```/g, '').trim();
     const parsed = JSON.parse(cleaned);
@@ -1287,51 +1361,75 @@ async function speakSingleTurnOpenAI(turn) {
 async function speakSingleTurnGemini(turn) {
   const apiKey = geminiApiKeyEl.value.trim();
   const isHost2 = turn.speaker === 'Host 2';
-  const voiceName = isHost2 ? geminiVoice2El.value : geminiVoice1El.value;
-  const style = isHost2 ? geminiStyle2El.value.trim() : geminiStyle1El.value.trim();
+  const voiceName = (isHost2 ? geminiVoice2El.value : geminiVoice1El.value) || 'Aoede';
+  const style = (isHost2 ? geminiStyle2El.value.trim() : geminiStyle1El.value.trim()) || 'Warm, natural morning host';
 
-  const response = await fetch('https://generativelanguage.googleapis.com/v1/interactions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': apiKey
-    },
-    body: JSON.stringify({
-      model: 'gemini-3.8-flash-tts',
-      input: [
-        {
-          type: 'text',
-          text: turn.text,
-          annotations: [
-            { type: 'speech_metadata', speaker: turn.speaker, style: style || 'Warm British female host' }
-          ]
+  const response = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(apiKey)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: `Speak naturally in this style (${style}): ${turn.text}` }] }],
+        generationConfig: {
+          responseModalities: ['AUDIO'],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: { voiceName }
+            }
+          }
         }
-      ],
-      response_modalities: ['audio'],
-      generation_config: {
-        speech_config: { voice_config: { prebuilt_voice_config: { voice_name: voiceName } } }
-      }
-    })
-  });
+      })
+    }
+  );
 
   if (!response.ok) throw new Error(`Gemini TTS ${response.status}`);
   const data = await response.json();
-  let audioPart = data.output_audio;
-  if (!audioPart && Array.isArray(data.steps)) {
-    for (const step of data.steps) {
-      if (step.type === 'model_output' && Array.isArray(step.content)) {
-        const found = step.content.find(c => c.type === 'audio' && c.data);
-        if (found) { audioPart = found; break; }
-      }
-    }
-  }
-  if (!audioPart?.data) throw new Error('No audio returned');
+  const part = data.candidates?.[0]?.content?.parts?.find(p => p.inlineData && p.inlineData.data);
+  const inline = part?.inlineData;
+  if (!inline?.data) throw new Error('No audio returned');
 
-  const mime = audioPart.mime_type || 'audio/wav';
-  const bin = atob(audioPart.data);
+  const mime = (inline.mimeType || 'audio/L16;rate=24000').toLowerCase();
+  if (mime.includes('l16') || mime.includes('pcm')) {
+    await playPcm24kBase64AndWait(inline.data);
+    return;
+  }
+
+  const bin = atob(inline.data);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  await playArrayBufferViaContext(bytes.buffer, `data:${mime};base64,${audioPart.data}`);
+  await playArrayBufferViaContext(bytes.buffer, `data:${mime};base64,${inline.data}`);
+}
+
+function playPcm24kBase64AndWait(b64) {
+  return new Promise((resolve) => {
+    unlockSpeechAudio();
+    if (!speechCtx) { resolve(); return; }
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const int16 = new Int16Array(bytes.buffer);
+    const float32 = new Float32Array(int16.length);
+    for (let i = 0; i < int16.length; i++) float32[i] = int16[i] / 32768;
+
+    const buf = speechCtx.createBuffer(1, float32.length, 24000);
+    buf.getChannelData(0).set(float32);
+    const src = speechCtx.createBufferSource();
+    src.buffer = buf;
+
+    const boostGain = speechCtx.createGain();
+    const boostRatio = voiceBoostEl ? parseInt(voiceBoostEl.value, 10) / 100 : 1.5;
+    boostGain.gain.value = Math.max(1.0, Math.min(3.0, boostRatio));
+    src.connect(boostGain);
+    boostGain.connect(speechCtx.destination);
+
+    activeSpeechSource = src;
+    src.onended = () => {
+      if (activeSpeechSource === src) activeSpeechSource = null;
+      resolve();
+    };
+    src.start();
+  });
 }
 
 let cachedNativeGbIndices = null;
@@ -1365,17 +1463,25 @@ function speakSingleTurnBrowser(turn) {
           const msg = `Speaking (${turn.speaker}) via Android TTS...`;
           voiceStatusMsgEl.textContent = msg;
           if (alarmRinging) overlayStatusEl.textContent = msg;
-          const gbIndices = await getNativeGbVoiceIndices(nativeTts);
+          const baseRate = voiceRateEl ? parseFloat(voiceRateEl.value) : 0.95;
+          const basePitch = voicePitchEl ? parseFloat(voicePitchEl.value) : 1.08;
           const speakOpts = {
             text: turn.text,
             lang: 'en-GB',
-            rate: isHost2 ? 1.05 : 0.95,
-            pitch: isHost2 ? 1.12 : 1.0,
+            rate: isHost2 ? Math.min(1.3, baseRate + 0.06) : baseRate,
+            pitch: isHost2 ? basePitch : 1.0,
             volume: 1.0,
             category: 'playback'
           };
-          if (gbIndices.length > 0) {
-            speakOpts.voice = isHost2 && gbIndices.length > 1 ? gbIndices[1] : gbIndices[0];
+          const selectedIdxStr = isHost2 ? (voiceSelect2El && voiceSelect2El.value) : (voiceSelect1El && voiceSelect1El.value);
+          const parsedIdx = selectedIdxStr !== '' && selectedIdxStr != null ? parseInt(selectedIdxStr, 10) : NaN;
+          if (!Number.isNaN(parsedIdx)) {
+            speakOpts.voice = parsedIdx;
+          } else {
+            const gbIndices = await getNativeGbVoiceIndices(nativeTts);
+            if (gbIndices.length > 0) {
+              speakOpts.voice = isHost2 && gbIndices.length > 1 ? gbIndices[1] : gbIndices[0];
+            }
           }
           await nativeTts.speak(speakOpts);
           resolve();
@@ -1438,16 +1544,50 @@ async function playDialogueTurns(turns, onComplete) {
   if (!playbackCancelled && onComplete) onComplete();
 }
 
-previewVoiceBtn.addEventListener('click', async () => {
-  unlockSpeechAudio();
+let isPreviewPlaying = false;
+
+function stopVoicePreview() {
+  isPreviewPlaying = false;
   playbackCancelled = true;
   safeCancelSpeech();
   if (activeSpeechSource) { try { activeSpeechSource.stop(); } catch (_) {} activeSpeechSource = null; }
   if (activeSpeechAudio) { activeSpeechAudio.pause(); activeSpeechAudio = null; }
-  const turns = await generateDynamicTurns();
-  playDialogueTurns(turns, () => {
+  if (previewVoiceBtn) previewVoiceBtn.textContent = 'Preview';
+  if (voiceStatusMsgEl) voiceStatusMsgEl.textContent = 'Preview stopped.';
+}
+
+async function runVoicePreview(customTurns = null) {
+  unlockSpeechAudio();
+  stopVoicePreview();
+  isPreviewPlaying = true;
+  if (previewVoiceBtn) previewVoiceBtn.textContent = 'Stop Preview';
+  const turns = customTurns || await generateDynamicTurns();
+  if (!isPreviewPlaying) return;
+  await playDialogueTurns(turns, () => {
+    isPreviewPlaying = false;
+    if (previewVoiceBtn) previewVoiceBtn.textContent = 'Preview';
     voiceStatusMsgEl.textContent = 'Preview finished.';
   });
+}
+
+previewVoiceBtn?.addEventListener('click', () => {
+  if (isPreviewPlaying) {
+    stopVoicePreview();
+    return;
+  }
+  runVoicePreview();
+});
+
+testHost1Btn?.addEventListener('click', () => {
+  const h1 = (host1NameInputEl && host1NameInputEl.value.trim()) || 'Lily';
+  const userName = (userNameInputEl && userNameInputEl.value.trim()) || 'Ivan';
+  runVoicePreview([{ speaker: 'Host 1', text: `Good morning ${userName}, this is ${h1}. Ready to start your day!` }]);
+});
+
+testHost2Btn?.addEventListener('click', () => {
+  const h2 = (host2NameInputEl && host2NameInputEl.value.trim()) || 'Alice';
+  const userName = (userNameInputEl && userNameInputEl.value.trim()) || 'Ivan';
+  runVoicePreview([{ speaker: 'Host 2', text: `Hey ${userName}! ${h2} here—let's make today awesome!` }]);
 });
 
 // --- Audio Engine (YouTube + Custom MP3 + Built-in Synth + Ducking) ---

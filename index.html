@@ -611,7 +611,7 @@
         <div class="setting-row">
           <div>
             <div class="setting-title">VIANWAKE</div>
-            <div class="setting-sub">Version <span id="appVersionBadge">v1.1.4</span></div>
+            <div class="setting-sub">Version <span id="appVersionBadge">v1.1.5</span></div>
           </div>
           <button id="checkUpdateBtn" class="btn-pill btn-pill-dark btn-pill-sm" type="button">Check Updates</button>
         </div>
@@ -683,16 +683,17 @@
           <label class="chip-check"><input type="checkbox" id="dualHostMode" checked /><span>Two-Host Mode</span></label>
           <label class="chip-check"><input type="checkbox" id="aiScriptWriter" checked /><span>Dynamic AI Script</span></label>
           <label class="chip-check"><input type="checkbox" id="autoVaryScript" checked /><span>Auto-vary</span></label>
+          <label class="chip-check"><input type="checkbox" id="aiChooseOpener" /><span>Let AI choose morning message</span></label>
         </div>
 
         <div class="field-group">
           <label for="voiceEngine">Voice Engine</label>
           <select id="voiceEngine">
             <option value="gemini_live">Gemini Live (Two-Way Voice Conversation)</option>
-            <option value="gemini" selected>Gemini 3.8 Flash TTS (Natural AI Voices)</option>
+            <option value="gemini" selected>Gemini 2.5 Flash TTS (Natural AI Voices)</option>
             <option value="elevenlabs">ElevenLabs (Ultra-Realistic Voices)</option>
             <option value="openai">OpenAI / ChatGPT TTS (gpt-4o-mini-tts)</option>
-            <option value="browser">Browser Speech (Offline Fallback)</option>
+            <option value="browser">Browser / Android TTS (Offline)</option>
           </select>
         </div>
 
@@ -749,10 +750,14 @@
           <div class="field-group">
             <label for="geminiVoice1">Host 1 (Calm Anchor)</label>
             <select id="geminiVoice1">
-              <option value="Aoede" selected>Aoede (Warm, Natural)</option>
-              <option value="Kore">Kore (Clear, Calm)</option>
-              <option value="Leda">Leda (Soft, Gentle)</option>
+              <option value="Aoede" selected>Aoede (Warm, Natural Female)</option>
+              <option value="Kore">Kore (Clear, Calm Female)</option>
+              <option value="Leda">Leda (Soft, Gentle Female)</option>
               <option value="Zephyr">Zephyr (Bright, Friendly)</option>
+              <option value="Puck">Puck (Upbeat, Playful)</option>
+              <option value="Charon">Charon (Deep, Steady Male)</option>
+              <option value="Fenrir">Fenrir (Energetic Male)</option>
+              <option value="Orus">Orus (Warm, Grounded Male)</option>
             </select>
           </div>
           <div class="field-group">
@@ -764,9 +769,13 @@
               <label for="geminiVoice2">Host 2 (Co-Host / Hype)</label>
               <select id="geminiVoice2">
                 <option value="Zephyr" selected>Zephyr (Bright, Encouraging)</option>
-                <option value="Kore">Kore (Upbeat, Clear)</option>
-                <option value="Aoede">Aoede (Warm, Friendly)</option>
-                <option value="Leda">Leda (Gentle, Supportive)</option>
+                <option value="Kore">Kore (Upbeat, Clear Female)</option>
+                <option value="Aoede">Aoede (Warm, Friendly Female)</option>
+                <option value="Leda">Leda (Gentle, Supportive Female)</option>
+                <option value="Puck">Puck (Playful, Witty)</option>
+                <option value="Charon">Charon (Deep, Calm Male)</option>
+                <option value="Fenrir">Fenrir (Hype Coach Male)</option>
+                <option value="Orus">Orus (Friendly Male)</option>
               </select>
             </div>
             <div class="field-group">
@@ -795,9 +804,51 @@
           </div>
         </div>
 
+        <div class="row-gap" style="margin: 10px 0;">
+          <button id="testHost1Btn" class="btn-pill btn-pill-dark btn-pill-sm" type="button" style="flex:1;">Test Host 1</button>
+          <button id="testHost2Btn" class="btn-pill btn-pill-dark btn-pill-sm" type="button" style="flex:1;">Test Host 2</button>
+        </div>
+
         <small id="voiceStatusMsg" class="muted">Add an ElevenLabs, OpenAI, or Gemini key for natural AI voices.</small>
 
-        <div class="field-group" style="margin-top: 12px;">
+        <div class="sleep-times-grid" style="margin-top: 12px;">
+          <div class="field-group" style="margin-bottom:0;">
+            <label for="userNameInput">Your Name</label>
+            <input type="text" id="userNameInput" value="Ivan" placeholder="Your name" />
+          </div>
+          <div class="field-group" style="margin-bottom:0;">
+            <label for="briefingLength">Show Length</label>
+            <select id="briefingLength">
+              <option value="short">Short (2–3 turns)</option>
+              <option value="medium" selected>Medium (5–6 turns)</option>
+              <option value="long">Long (8–10 turns)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="sleep-times-grid" style="margin-top: 10px;">
+          <div class="field-group" style="margin-bottom:0;">
+            <label for="host1NameInput">Host 1 Name</label>
+            <input type="text" id="host1NameInput" value="Lily" placeholder="Host 1" />
+          </div>
+          <div class="field-group" style="margin-bottom:0;">
+            <label for="host2NameInput">Host 2 Name</label>
+            <input type="text" id="host2NameInput" value="Alice" placeholder="Host 2" />
+          </div>
+        </div>
+
+        <div class="field-group" style="margin-top: 10px;">
+          <label for="showMood">Show Mood &amp; Vibe</label>
+          <select id="showMood">
+            <option value="warm, candid, matey British" selected>Warm &amp; Matey (British)</option>
+            <option value="energetic, upbeat, motivational">Energetic &amp; Hype</option>
+            <option value="calm, mindful, gentle sunrise">Calm &amp; Mindful</option>
+            <option value="focused, crisp, productive coach">Focused &amp; Productive</option>
+            <option value="playful, witty, light-hearted banter">Playful &amp; Witty</option>
+          </select>
+        </div>
+
+        <div id="wakeScriptGroup" class="field-group" style="margin-top: 12px;">
           <div class="row-gap" style="justify-content: space-between;">
             <label for="wakeScript" style="margin:0;">Host 1 Opening Script</label>
             <button id="rephraseBtn" class="btn-pill btn-pill-dark btn-pill-sm" type="button">Rephrase with AI</button>
@@ -992,7 +1043,7 @@
 
       <div class="landing-cta-wrap">
         <button id="landingGetStartedBtn" class="btn-pill btn-pill-green landing-cta-btn" type="button">Get Started</button>
-        <span class="muted">v1.1.4 • Dark Matte Edition</span>
+        <span class="muted">v1.1.5 • Dark Matte Edition</span>
       </div>
     </div>
   </div>
