@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">VIANWAKE</string>
     <string name="title_activity_main">VIANWAKE</string>
-    <string name="package_name">com.ivan.wakeai</string>
-    <string name="custom_url_scheme">com.ivan.wakeai</string>
+    <string name="package_name">com.ivan.vianwake</string>
+    <string name="custom_url_scheme">com.ivan.vianwake</string>
 </resources>
