@@ -1,11 +1,47 @@
 // WakeAI — ElevenLabs, OpenAI (ChatGPT) TTS, Gemini 3.8 Flash TTS, YouTube Music + Ducking, AI Rephrase, Weather, Tasks & Gym
 
-const APP_VERSION = '1.0.5';
+const APP_VERSION = '1.1.0';
 const hasWebSpeech = typeof window !== 'undefined' && 'speechSynthesis' in window && Boolean(window.speechSynthesis);
 function getNativeTTS() {
   return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.TextToSpeech
     ? window.Capacitor.Plugins.TextToSpeech
     : null;
+}
+function getNativeAlarm() {
+  return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.WakeAlarm
+    ? window.Capacitor.Plugins.WakeAlarm
+    : null;
+}
+function getCurrentHMString() {
+  const now = new Date();
+  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+}
+async function syncNativeAlarms(askPermissions = false) {
+  const nativeAlarm = getNativeAlarm();
+  if (!nativeAlarm) return;
+  try {
+    const anyEnabled = alarms.some(a => a.enabled);
+    if (askPermissions && anyEnabled && typeof nativeAlarm.ensurePermissions === 'function') {
+      await nativeAlarm.ensurePermissions();
+    }
+    if (typeof nativeAlarm.syncAlarms === 'function') {
+      const payload = alarms.map(a => {
+        const [hStr, mStr] = (a.time || '07:00').split(':');
+        return {
+          id: a.id,
+          enabled: Boolean(a.enabled),
+          hour: parseInt(hStr, 10) || 0,
+          minute: parseInt(mStr, 10) || 0,
+          days: Array.isArray(a.days) ? a.days : [],
+          title: a.title || 'VIANWAKE Alarm',
+          vibrate: a.vibrate !== false
+        };
+      });
+      await nativeAlarm.syncAlarms({ alarms: payload });
+    }
+  } catch (err) {
+    console.warn('Could not sync native alarms', err);
+  }
 }
 function safeCancelSpeech() {
   if (hasWebSpeech) {
@@ -32,6 +68,13 @@ const toggleAlarmBtn = document.getElementById('toggleAlarmBtn');
 const testNowBtn = document.getElementById('testNowBtn');
 const alarmStatusEl = document.getElementById('alarmStatus');
 const dayPills = document.querySelectorAll('.day-pill');
+const homeClockRingEl = document.getElementById('homeClockRing');
+const homeClockAmPmEl = document.getElementById('homeClockAmPm');
+const homeDateLabelEl = document.getElementById('homeDateLabel');
+const homeGreetingEl = document.getElementById('homeGreeting');
+const homeNextAlarmTimeEl = document.getElementById('homeNextAlarmTime');
+const homeNextCountdownEl = document.getElementById('homeNextCountdown');
+const use24HourToggleEl = document.getElementById('use24HourToggle');
 
 const musicSourceEl = document.getElementById('musicSource');
 const audioFileInput = document.getElementById('audioFileInput');
@@ -140,6 +183,60 @@ let customAudioEl = null;
 let customVideoUrl = null;
 let videoPlaying = false;
 let activeSpeechAudio = null;
+
+// VIANWAKE Multi-Alarm, Sleep & Soundscape State
+let use24Hour = false;
+let alarms = [
+  {
+    id: 'alarm_1',
+    time: '07:30',
+    title: 'Work Day',
+    days: [1, 2, 3, 4, 5],
+    enabled: false,
+    sound: 'sunrise',
+    vibrate: true,
+    snoozeMins: 10,
+    gradual: true,
+    dismissMode: 'tap',
+    briefing: true
+  },
+  {
+    id: 'alarm_2',
+    time: '09:00',
+    title: 'Gym',
+    days: [6, 0],
+    enabled: false,
+    sound: 'breeze',
+    vibrate: true,
+    snoozeMins: 10,
+    gradual: true,
+    dismissMode: 'tap',
+    briefing: true
+  }
+];
+let sleepConfig = {
+  bedtime: '23:00',
+  wakeTime: '07:00',
+  timerMins: 30,
+  sound: 'rain',
+  volume: 55,
+  reminder: true
+};
+let currentRingingAlarm = null;
+let activeMathAnswer = null;
+let selectedDetailAlarmId = null;
+let editingAlarmId = null;
+let soundPickerTarget = 'global'; // 'global' | 'edit'
+let sleepTimerInterval = null;
+let sleepTimerRemainingSec = 0;
+let sleepAudioCtx = null;
+let sleepMasterGain = null;
+let sleepSynthInterval = null;
+let sleepPlaying = false;
+let previewAudioCtx = null;
+let previewMasterGain = null;
+let previewSynthInterval = null;
+let previewingSoundId = null;
 
 let audioCtx = null;
 let masterGain = null;
@@ -282,10 +379,10 @@ function saveNoteToHistory(text) {
 // --- LocalStorage Persistence ---
 function saveSettings(snapshotNote = false) {
   if (snapshotNote) saveNoteToHistory(extraContextEl.value);
-  const activeDays = [...dayPills].filter(p => p.classList.contains('active')).map(p => p.dataset.day);
   localStorage.setItem('wakeai_settings_v6', JSON.stringify({
-    alarmTime: alarmTimeEl.value,
-    activeDays,
+    alarms,
+    use24Hour,
+    sleepConfig,
     musicSource: musicSourceEl.value,
     youtubeUrl: youtubeUrlEl.value,
     showVideoVisual: showVideoVisualEl ? showVideoVisualEl.checked : true,
@@ -338,9 +435,38 @@ function loadSettings() {
     const raw = rawV6 || rawV5 || rawV4 || localStorage.getItem('wakeai_settings_v3') || localStorage.getItem('wakeai_settings_v2');
     if (!raw) return;
     const s = JSON.parse(raw);
-    if (s.alarmTime) alarmTimeEl.value = s.alarmTime;
-    if (s.activeDays) dayPills.forEach(p => p.classList.toggle('active', s.activeDays.includes(p.dataset.day)));
-    if (s.musicSource && s.musicSource !== 'custom' && s.musicSource !== 'video') musicSourceEl.value = s.musicSource;
+
+    if (typeof s.use24Hour === 'boolean') {
+      use24Hour = s.use24Hour;
+      if (use24HourToggleEl) use24HourToggleEl.checked = use24Hour;
+    }
+
+    if (Array.isArray(s.alarms) && s.alarms.length > 0) {
+      alarms = s.alarms;
+    } else if (s.alarmTime) {
+      const migratedDays = Array.isArray(s.activeDays) ? s.activeDays.map(Number).filter(n => !Number.isNaN(n)) : [1, 2, 3, 4, 5];
+      alarms = [
+        {
+          id: 'alarm_migrated',
+          time: s.alarmTime,
+          title: 'Morning Alarm',
+          days: migratedDays,
+          enabled: Boolean(s.alarmActive),
+          sound: 'sunrise',
+          vibrate: true,
+          snoozeMins: parseInt(s.snoozeMins || '10', 10) || 10,
+          gradual: true,
+          dismissMode: 'tap',
+          briefing: true
+        }
+      ];
+    }
+
+    if (s.sleepConfig && typeof s.sleepConfig === 'object') {
+      sleepConfig = { ...sleepConfig, ...s.sleepConfig };
+    }
+
+    if (s.musicSource) musicSourceEl.value = s.musicSource;
     if (s.youtubeUrl) youtubeUrlEl.value = s.youtubeUrl;
     if (typeof s.showVideoVisual === 'boolean' && showVideoVisualEl) showVideoVisualEl.checked = s.showVideoVisual;
     if (s.musicVol) musicVolEl.value = s.musicVol;
@@ -389,33 +515,111 @@ function loadSettings() {
 loadSettings();
 renderNotesHistory();
 
+function computeNextAlarmOccurrence() {
+  const now = new Date();
+  let best = null;
+  for (const alarm of alarms) {
+    if (!alarm.enabled || !Array.isArray(alarm.days) || alarm.days.length === 0) continue;
+    const [hStr, mStr] = (alarm.time || '07:00').split(':');
+    const hour = parseInt(hStr, 10);
+    const minute = parseInt(mStr, 10);
+    if (Number.isNaN(hour) || Number.isNaN(minute)) continue;
+    for (let offset = 0; offset <= 7; offset++) {
+      const cand = new Date(now);
+      cand.setDate(now.getDate() + offset);
+      cand.setHours(hour, minute, 0, 0);
+      if (cand.getTime() <= now.getTime()) continue;
+      if (alarm.days.includes(cand.getDay())) {
+        if (!best || cand.getTime() < best.triggerAt) {
+          best = { alarm, triggerAt: cand.getTime() };
+        }
+        break;
+      }
+    }
+  }
+  return best;
+}
+
+function formatAlarmDisplay(hm) {
+  const [hStr, mStr] = (hm || '07:00').split(':');
+  const h = parseInt(hStr, 10) || 0;
+  const m = parseInt(mStr, 10) || 0;
+  if (use24Hour) {
+    return { main: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`, ampm: '24H' };
+  }
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 || 12;
+  return { main: `${String(h12).padStart(2, '0')}:${String(m).padStart(2, '0')}`, ampm };
+}
+
+function formatCountdown(ms) {
+  if (ms <= 0) return 'now';
+  const totalMins = Math.ceil(ms / 60000);
+  const days = Math.floor(totalMins / 1440);
+  const hrs = Math.floor((totalMins % 1440) / 60);
+  const mins = totalMins % 60;
+  if (days > 0) return `in ${days}d ${hrs}h`;
+  if (hrs > 0) return `in ${hrs}h ${mins}m`;
+  return `in ${mins}m`;
+}
+
 // --- Live Clock ---
 function updateClock() {
   const now = new Date();
   const hh = String(now.getHours()).padStart(2, '0');
   const mm = String(now.getMinutes()).padStart(2, '0');
-  const ss = String(now.getSeconds()).padStart(2, '0');
   const currentHM = `${hh}:${mm}`;
-  liveClockEl.textContent = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true });
 
-  const todayDay = String(now.getDay());
-  const isDayEnabled = [...dayPills].some(p => p.classList.contains('active') && p.dataset.day === todayDay);
+  if (use24Hour) {
+    liveClockEl.textContent = `${hh}:${mm}`;
+    if (homeClockAmPmEl) homeClockAmPmEl.textContent = '24H';
+  } else {
+    const h12 = now.getHours() % 12 || 12;
+    liveClockEl.textContent = `${String(h12).padStart(2, '0')}:${mm}`;
+    if (homeClockAmPmEl) homeClockAmPmEl.textContent = now.getHours() >= 12 ? 'PM' : 'AM';
+  }
 
-  if (alarmActive && isDayEnabled && !alarmRinging && currentHM === alarmTimeEl.value && lastTriggeredMinute !== currentHM) {
+  if (homeDateLabelEl) {
+    homeDateLabelEl.textContent = now.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' });
+  }
+  if (homeGreetingEl) {
+    const h = now.getHours();
+    homeGreetingEl.textContent = h < 12 ? 'Good Morning' : h < 18 ? 'Good Afternoon' : 'Good Evening';
+  }
+
+  const next = computeNextAlarmOccurrence();
+  if (next) {
+    const disp = formatAlarmDisplay(next.alarm.time);
+    const label = use24Hour ? disp.main : `${disp.main} ${disp.ampm}`;
+    const countdown = formatCountdown(next.triggerAt - now.getTime());
+    if (homeNextAlarmTimeEl) homeNextAlarmTimeEl.textContent = label;
+    if (homeNextCountdownEl) homeNextCountdownEl.textContent = countdown;
+    const alarmsTabNextSummaryEl = document.getElementById('alarmsTabNextSummary');
+    if (alarmsTabNextSummaryEl) alarmsTabNextSummaryEl.textContent = `${label} (${countdown})`;
+
+    // Killer feature: ring glow intensifies as wake-up time approaches (within 60 mins)
+    const minsAway = (next.triggerAt - now.getTime()) / 60000;
+    const intensity = minsAway <= 60 ? Math.min(1, 0.45 + (1 - minsAway / 60) * 0.55) : 0.42;
+    if (homeClockRingEl) homeClockRingEl.style.setProperty('--ring-glow-intensity', intensity.toFixed(2));
+  } else {
+    if (homeNextAlarmTimeEl) homeNextAlarmTimeEl.textContent = 'No alarm set';
+    if (homeNextCountdownEl) homeNextCountdownEl.textContent = '--';
+    const alarmsTabNextSummaryEl = document.getElementById('alarmsTabNextSummary');
+    if (alarmsTabNextSummaryEl) alarmsTabNextSummaryEl.textContent = 'No active alarms';
+    if (homeClockRingEl) homeClockRingEl.style.setProperty('--ring-glow-intensity', '0.25');
+  }
+
+  const todayDay = now.getDay();
+  const matching = alarms.find(
+    a => a.enabled && Array.isArray(a.days) && a.days.includes(todayDay) && a.time === currentHM
+  );
+  if (matching && !alarmRinging && lastTriggeredMinute !== currentHM) {
     lastTriggeredMinute = currentHM;
-    triggerAlarm();
+    triggerAlarm(matching);
   }
 }
 setInterval(updateClock, 500);
 updateClock();
-
-// --- UI Sync ---
-dayPills.forEach(pill => {
-  pill.addEventListener('click', () => {
-    pill.classList.toggle('active');
-    saveSettings();
-  });
-});
 
 function syncLabels() {
   musicVolValEl.textContent = `${musicVolEl.value}%`;
@@ -438,7 +642,7 @@ function syncLabels() {
 syncLabels();
 
 [
-  alarmTimeEl, musicSourceEl, youtubeUrlEl, showVideoVisualEl, musicVolEl, duckVolEl, fadeDurationEl, voiceDelayEl, voiceBoostEl, snoozeMinsEl,
+  musicSourceEl, youtubeUrlEl, showVideoVisualEl, musicVolEl, duckVolEl, fadeDurationEl, voiceDelayEl, voiceBoostEl, snoozeMinsEl,
   dualHostModeEl, aiScriptWriterEl, autoVaryScriptEl, voiceEngineEl,
   elevenApiKeyEl, elevenVoice1El, elevenVoice2El,
   openaiApiKeyEl, openaiVoice1El, openaiVoice2El, openaiStyleEl,
@@ -446,7 +650,7 @@ syncLabels();
   wakeScriptEl, includeTimeDateEl, includeWeatherEl, includeScheduleEl,
   includeTasksEl, includeGymEl, gymFocusEl, gymToneEl, extraContextEl,
   cityInputEl, tempUnitEl, voiceRateEl, voicePitchEl
-].forEach(el => {
+].filter(Boolean).forEach(el => {
   el.addEventListener('input', () => { syncLabels(); setSaveState(false); });
   el.addEventListener('change', () => { syncLabels(); saveSettings(); });
 });
@@ -1244,49 +1448,210 @@ function fadeYouTubeVolume(targetPercent, durationMs) {
   }, durationMs / steps);
 }
 
-function startBuiltInSynth(targetVol, fadeMs) {
+const SOUNDSCAPE_CATALOG = [
+  { id: 'sunrise', name: 'Morning Sunrise', category: 'ambient', subtitle: 'Warm harmonic chords' },
+  { id: 'breeze', name: 'Morning Breeze', category: 'nature', subtitle: 'Airy pad & soft shimmer' },
+  { id: 'ocean', name: 'Ocean Waves', category: 'nature', subtitle: 'Slow rolling surf' },
+  { id: 'rain', name: 'Soft Rain', category: 'nature', subtitle: 'Gentle steady rainfall' },
+  { id: 'rainforest', name: 'Rainforest', category: 'nature', subtitle: 'Rain & warm canopy tones' },
+  { id: 'birdsong', name: 'Birdsong', category: 'nature', subtitle: 'Melodic dawn chirps' },
+  { id: 'deepspace', name: 'Deep Space', category: 'ambient', subtitle: 'Sub-harmonic ambient drone' },
+  { id: 'chime', name: 'Classic Chime', category: 'classic', subtitle: 'Crisp resonant alarm bell' }
+];
+
+function getSoundDisplayName(soundId) {
+  const found = SOUNDSCAPE_CATALOG.find(s => s.id === soundId);
+  return found ? found.name : 'Morning Sunrise';
+}
+
+function createSoundscapeOnContext(ctx, gainNode, soundId = 'sunrise') {
+  let intervalId = null;
+
+  const playNoiseSurf = (filterType, freq, q, lfoHz, baseGain) => {
+    const bufferSize = ctx.sampleRate * 2;
+    const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    let lastOut = 0;
+    for (let i = 0; i < bufferSize; i++) {
+      const white = Math.random() * 2 - 1;
+      lastOut = (lastOut + 0.04 * white) / 1.04;
+      data[i] = lastOut * 2.5;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuffer;
+    src.loop = true;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = filterType;
+    filter.frequency.value = freq;
+    filter.Q.value = q;
+
+    const surfGain = ctx.createGain();
+    surfGain.gain.value = baseGain;
+
+    if (lfoHz > 0) {
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      lfo.frequency.value = lfoHz;
+      lfoGain.gain.value = baseGain * 0.6;
+      lfo.connect(lfoGain);
+      lfoGain.connect(surfGain.gain);
+      lfo.start();
+    }
+
+    src.connect(filter);
+    filter.connect(surfGain);
+    surfGain.connect(gainNode);
+    src.start();
+  };
+
+  if (soundId === 'ocean') {
+    playNoiseSurf('lowpass', 420, 0.8, 0.14, 0.7);
+  } else if (soundId === 'rain') {
+    playNoiseSurf('bandpass', 1400, 0.7, 0, 0.55);
+  } else if (soundId === 'rainforest') {
+    playNoiseSurf('bandpass', 1100, 0.9, 0.08, 0.45);
+    const chime = () => {
+      if (ctx.state === 'closed') return;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = [523.25, 659.25, 783.99, 880][Math.floor(Math.random() * 4)];
+      const t = ctx.currentTime;
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.12, t + 0.15);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 2.2);
+      osc.connect(g);
+      g.connect(gainNode);
+      osc.start(t);
+      osc.stop(t + 2.3);
+    };
+    chime();
+    intervalId = setInterval(chime, 3200);
+  } else if (soundId === 'birdsong') {
+    playNoiseSurf('lowpass', 600, 0.5, 0, 0.15);
+    const chirp = () => {
+      if (ctx.state === 'closed') return;
+      const t = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      const base = 1800 + Math.random() * 1400;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(base, t);
+      osc.frequency.exponentialRampToValueAtTime(base * 1.35, t + 0.08);
+      osc.frequency.exponentialRampToValueAtTime(base * 0.92, t + 0.18);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.16, t + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+      osc.connect(g);
+      g.connect(gainNode);
+      osc.start(t);
+      osc.stop(t + 0.25);
+    };
+    chirp();
+    intervalId = setInterval(chirp, 1400);
+  } else if (soundId === 'deepspace') {
+    [55, 82.41, 110, 164.81].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+      osc.frequency.value = freq;
+      g.gain.value = 0.18 / (idx + 1);
+      osc.connect(g);
+      g.connect(gainNode);
+      osc.start();
+    });
+  } else if (soundId === 'chime') {
+    const ringBell = () => {
+      if (ctx.state === 'closed') return;
+      const t = ctx.currentTime;
+      [880, 1318.5].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        g.gain.setValueAtTime(0.001, t + i * 0.18);
+        g.gain.linearRampToValueAtTime(0.32, t + i * 0.18 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.18 + 1.1);
+        osc.connect(g);
+        g.connect(gainNode);
+        osc.start(t + i * 0.18);
+        osc.stop(t + i * 0.18 + 1.15);
+      });
+    };
+    ringBell();
+    intervalId = setInterval(ringBell, 1800);
+  } else if (soundId === 'breeze') {
+    playNoiseSurf('lowpass', 750, 0.6, 0.18, 0.28);
+    const chords = [[293.66, 369.99, 440.0], [261.63, 329.63, 392.0]];
+    let step = 0;
+    const playPad = () => {
+      if (ctx.state === 'closed') return;
+      const notes = chords[step++ % chords.length];
+      notes.forEach(freq => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        const t = ctx.currentTime;
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.16, t + 1.0);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 4.2);
+        osc.connect(g);
+        g.connect(gainNode);
+        osc.start(t);
+        osc.stop(t + 4.3);
+      });
+    };
+    playPad();
+    intervalId = setInterval(playPad, 4000);
+  } else {
+    const chords = [
+      [261.63, 329.63, 392.0, 493.88],
+      [220.0, 261.63, 329.63, 392.0],
+      [174.61, 220.0, 261.63, 349.23],
+      [196.0, 246.94, 293.66, 392.0]
+    ];
+    let step = 0;
+    const playChord = () => {
+      if (ctx.state === 'closed') return;
+      const notes = chords[step % chords.length];
+      step++;
+      notes.forEach(freq => {
+        const osc = ctx.createOscillator();
+        const noteGain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        const now = ctx.currentTime;
+        noteGain.gain.setValueAtTime(0.001, now);
+        noteGain.gain.linearRampToValueAtTime(0.25, now + 0.8);
+        noteGain.gain.exponentialRampToValueAtTime(0.001, now + 3.8);
+        osc.connect(noteGain);
+        noteGain.connect(gainNode);
+        osc.start(now);
+        osc.stop(now + 4.0);
+      });
+    };
+    playChord();
+    intervalId = setInterval(playChord, 3800);
+  }
+
+  return intervalId;
+}
+
+function startBuiltInSynth(targetVol, fadeMs, soundId = 'sunrise') {
   audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
   masterGain = audioCtx.createGain();
   masterGain.gain.setValueAtTime(0.01, audioCtx.currentTime);
-  masterGain.gain.linearRampToValueAtTime(targetVol * 0.35, audioCtx.currentTime + fadeMs / 1000);
+  masterGain.gain.linearRampToValueAtTime(targetVol * 0.4, audioCtx.currentTime + fadeMs / 1000);
   masterGain.connect(audioCtx.destination);
-
-  const chords = [
-    [261.63, 329.63, 392.0, 493.88],
-    [220.0, 261.63, 329.63, 392.0],
-    [174.61, 220.0, 261.63, 349.23],
-    [196.0, 246.94, 293.66, 392.0]
-  ];
-  let step = 0;
-
-  const playChord = () => {
-    if (!audioCtx) return;
-    const notes = chords[step % chords.length];
-    step++;
-    notes.forEach(freq => {
-      const osc = audioCtx.createOscillator();
-      const noteGain = audioCtx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = freq;
-      const now = audioCtx.currentTime;
-      noteGain.gain.setValueAtTime(0.001, now);
-      noteGain.gain.linearRampToValueAtTime(0.25, now + 0.8);
-      noteGain.gain.exponentialRampToValueAtTime(0.001, now + 3.8);
-      osc.connect(noteGain);
-      noteGain.connect(masterGain);
-      osc.start(now);
-      osc.stop(now + 4.0);
-    });
-  };
-
-  playChord();
-  synthInterval = setInterval(playChord, 3800);
+  synthInterval = createSoundscapeOnContext(audioCtx, masterGain, soundId);
 }
 
-async function startMusic() {
+async function startMusic(soundId = 'sunrise', useGradual = true) {
   const targetVol = parseInt(musicVolEl.value, 10) / 100;
-  const fadeMs = parseInt(fadeDurationEl.value, 10) * 1000;
+  const fadeMs = useGradual ? parseInt(fadeDurationEl.value, 10) * 1000 : 400;
 
   if (musicSourceEl.value === 'youtube') {
     const videoId = extractYouTubeId(youtubeUrlEl.value);
@@ -1360,7 +1725,7 @@ async function startMusic() {
     return;
   }
 
-  startBuiltInSynth(targetVol, fadeMs);
+  startBuiltInSynth(targetVol, fadeMs, soundId);
 }
 
 function setMusicDuck(ducked) {
@@ -1409,36 +1774,95 @@ function stopMusic() {
 }
 
 // --- Alarm Lifecycle ---
-async function triggerAlarm() {
+async function triggerAlarm(alarmObj = null) {
+  stopSoundPreview();
+  stopSleepAudio();
   unlockSpeechAudio();
   alarmRinging = true;
+
+  const targetAlarm = alarmObj || alarms.find(a => a.enabled) || alarms[0] || {
+    id: 'test',
+    title: 'Wake Up',
+    sound: 'sunrise',
+    vibrate: true,
+    snoozeMins: parseInt(snoozeMinsEl.value, 10) || 10,
+    gradual: true,
+    dismissMode: 'tap',
+    briefing: true
+  };
+  currentRingingAlarm = targetAlarm;
+
   const now = new Date();
-  overlayTimeEl.textContent = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }).toLowerCase();
-  overlayStatusEl.textContent = 'Playing wake-up music...';
-  snoozeBtn.textContent = `Snooze ${snoozeMinsEl.value}m`;
+  const disp = formatAlarmDisplay(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`);
+  overlayTimeEl.textContent = disp.main;
+  const overlayAmPmEl = document.getElementById('overlayAmPm');
+  const overlayAlarmTitleEl = document.getElementById('overlayAlarmTitle');
+  if (overlayAmPmEl) overlayAmPmEl.textContent = disp.ampm;
+  if (overlayAlarmTitleEl) overlayAlarmTitleEl.textContent = targetAlarm.title || 'Wake Up';
+
+  overlayStatusEl.textContent = 'Playing wake-up sound...';
+  const sMins = targetAlarm.snoozeMins || parseInt(snoozeMinsEl.value, 10) || 10;
+  snoozeBtn.textContent = `Snooze ${sMins}m`;
+
+  const mathBox = document.getElementById('mathChallengeBox');
+  const mathQuestionText = document.getElementById('mathQuestionText');
+  const mathAnswerInput = document.getElementById('mathAnswerInput');
+  if (targetAlarm.dismissMode === 'math' && mathBox && mathQuestionText && mathAnswerInput) {
+    const a = 7 + Math.floor(Math.random() * 14);
+    const b = 4 + Math.floor(Math.random() * 12);
+    activeMathAnswer = a + b;
+    mathQuestionText.textContent = `${a} + ${b} = ?`;
+    mathAnswerInput.value = '';
+    mathBox.classList.remove('hidden');
+  } else {
+    activeMathAnswer = null;
+    if (mathBox) mathBox.classList.add('hidden');
+  }
+
   alarmOverlayEl.classList.remove('hidden');
 
-  startMusic();
+  if (targetAlarm.vibrate !== false) {
+    const nativeAlarm = getNativeAlarm();
+    if (nativeAlarm && typeof nativeAlarm.startVibration === 'function') {
+      try { nativeAlarm.startVibration().catch(() => {}); } catch (_) {}
+    }
+  }
 
-  const turns = await generateDynamicTurns();
-  renderTranscriptTurns(turns, -1);
+  startMusic(targetAlarm.sound || 'sunrise', targetAlarm.gradual !== false);
 
-  const delayMs = parseInt(voiceDelayEl.value, 10) * 1000;
-  setTimeout(() => {
-    if (!alarmRinging) return;
-    setMusicDuck(true);
-    playDialogueTurns(turns, () => {
+  if (targetAlarm.briefing !== false) {
+    const turns = await generateDynamicTurns();
+    renderTranscriptTurns(turns, -1);
+
+    const delayMs = parseInt(voiceDelayEl.value, 10) * 1000;
+    setTimeout(() => {
       if (!alarmRinging) return;
-      overlayStatusEl.textContent = 'Music resumed — tap Dismiss when ready';
-      setMusicDuck(false);
-    });
-  }, delayMs);
+      setMusicDuck(true);
+      playDialogueTurns(turns, () => {
+        if (!alarmRinging) return;
+        overlayStatusEl.textContent = 'Music resumed — tap Stop when ready';
+        setMusicDuck(false);
+      });
+    }, delayMs);
+  } else {
+    if (overlayTranscriptEl) overlayTranscriptEl.innerHTML = '';
+  }
 }
 
 function stopAlarm() {
   alarmRinging = false;
   playbackCancelled = true;
+  activeMathAnswer = null;
   safeCancelSpeech();
+  const nativeAlarm = getNativeAlarm();
+  if (nativeAlarm) {
+    if (typeof nativeAlarm.stopVibration === 'function') {
+      try { nativeAlarm.stopVibration().catch(() => {}); } catch (_) {}
+    }
+    if (typeof nativeAlarm.clearNotification === 'function') {
+      try { nativeAlarm.clearNotification().catch(() => {}); } catch (_) {}
+    }
+  }
   if (activeSpeechSource) {
     try { activeSpeechSource.stop(); } catch (_) {}
     activeSpeechSource = null;
@@ -1451,25 +1875,624 @@ function stopAlarm() {
   alarmOverlayEl.classList.add('hidden');
 }
 
-toggleAlarmBtn.addEventListener('click', () => {
-  alarmActive = !alarmActive;
-  alarmStatusEl.textContent = alarmActive ? `Set for ${formatHm12(alarmTimeEl.value)}` : 'Alarm Off';
-  alarmStatusEl.classList.toggle('active', alarmActive);
-  toggleAlarmBtn.textContent = alarmActive ? 'Cancel Alarm' : 'Set Alarm';
-});
-
-testNowBtn.addEventListener('click', triggerAlarm);
-dismissBtn.addEventListener('click', stopAlarm);
-
-snoozeBtn.addEventListener('click', () => {
-  const mins = parseInt(snoozeMinsEl.value, 10) || 10;
+function attemptDismissAlarm() {
+  if (activeMathAnswer !== null) {
+    const mathAnswerInput = document.getElementById('mathAnswerInput');
+    const val = parseInt(mathAnswerInput ? mathAnswerInput.value : '', 10);
+    if (val !== activeMathAnswer) {
+      overlayStatusEl.textContent = 'Solve the math problem to stop the alarm';
+      if (mathAnswerInput) mathAnswerInput.focus();
+      return;
+    }
+  }
   stopAlarm();
-  const snoozeDate = new Date(Date.now() + mins * 60000);
-  const hh = String(snoozeDate.getHours()).padStart(2, '0');
-  const mm = String(snoozeDate.getMinutes()).padStart(2, '0');
-  alarmTimeEl.value = `${hh}:${mm}`;
-  alarmActive = true;
-  alarmStatusEl.textContent = `Snoozed until ${formatHm12(`${hh}:${mm}`)}`;
-  alarmStatusEl.classList.add('active');
-  toggleAlarmBtn.textContent = 'Cancel Alarm';
+}
+
+if (testNowBtn) testNowBtn.addEventListener('click', () => triggerAlarm(alarms.find(a => a.enabled) || alarms[0]));
+if (dismissBtn) dismissBtn.addEventListener('click', attemptDismissAlarm);
+
+const mathSubmitBtn = document.getElementById('mathSubmitBtn');
+if (mathSubmitBtn) {
+  mathSubmitBtn.addEventListener('click', attemptDismissAlarm);
+}
+
+if (snoozeBtn) {
+  snoozeBtn.addEventListener('click', () => {
+    const mins = (currentRingingAlarm && currentRingingAlarm.snoozeMins) || parseInt(snoozeMinsEl.value, 10) || 10;
+    const baseAlarm = currentRingingAlarm || alarms[0];
+    stopAlarm();
+    const snoozeDate = new Date(Date.now() + mins * 60000);
+    const hh = String(snoozeDate.getHours()).padStart(2, '0');
+    const mm = String(snoozeDate.getMinutes()).padStart(2, '0');
+    const snoozeTime = `${hh}:${mm}`;
+    const existingSnooze = alarms.find(a => a.id === 'alarm_snooze');
+    if (existingSnooze) {
+      existingSnooze.time = snoozeTime;
+      existingSnooze.days = [snoozeDate.getDay()];
+      existingSnooze.enabled = true;
+    } else {
+      alarms.unshift({
+        id: 'alarm_snooze',
+        time: snoozeTime,
+        title: `Snooze: ${(baseAlarm && baseAlarm.title) || 'Wake Up'}`,
+        days: [snoozeDate.getDay()],
+        enabled: true,
+        sound: (baseAlarm && baseAlarm.sound) || 'sunrise',
+        vibrate: baseAlarm ? baseAlarm.vibrate !== false : true,
+        snoozeMins: mins,
+        gradual: baseAlarm ? baseAlarm.gradual !== false : true,
+        dismissMode: (baseAlarm && baseAlarm.dismissMode) || 'tap',
+        briefing: baseAlarm ? baseAlarm.briefing !== false : true
+      });
+    }
+    saveSettings();
+    renderAllAlarmsUI();
+    syncNativeAlarms(false);
+  });
+}
+
+async function checkPendingNativeAlarm() {
+  const nativeAlarm = getNativeAlarm();
+  if (!nativeAlarm || typeof nativeAlarm.consumePendingTrigger !== 'function') return;
+  try {
+    const res = await nativeAlarm.consumePendingTrigger();
+    if (res && res.triggered && !alarmRinging) {
+      lastTriggeredMinute = getCurrentHMString();
+      const matched = res.alarmId ? alarms.find(a => a.id === res.alarmId) : null;
+      triggerAlarm(matched || alarms.find(a => a.enabled) || alarms[0]);
+    }
+  } catch (err) {
+    console.warn('Failed to check pending native alarm', err);
+  }
+}
+
+(function initNativeAlarm() {
+  const nativeAlarm = getNativeAlarm();
+  if (nativeAlarm) {
+    if (typeof nativeAlarm.addListener === 'function') {
+      nativeAlarm.addListener('alarmFired', (data) => {
+        if (!alarmRinging) {
+          lastTriggeredMinute = getCurrentHMString();
+          const matched = data && data.alarmId ? alarms.find(a => a.id === data.alarmId) : null;
+          triggerAlarm(matched || alarms.find(a => a.enabled) || alarms[0]);
+        }
+      });
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        checkPendingNativeAlarm();
+      }
+    });
+    syncNativeAlarms(false);
+    checkPendingNativeAlarm();
+  }
+})();
+
+// ==================== VIANWAKE MULTI-SCREEN UI ====================
+const DAY_SHORT_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+function formatDaysSummary(days) {
+  if (!Array.isArray(days) || days.length === 0) return 'No repeat';
+  if (days.length === 7) return 'Every day';
+  const sorted = [...days].sort((a, b) => a - b);
+  if (sorted.join(',') === '1,2,3,4,5') return 'Mon - Fri';
+  if (sorted.join(',') === '0,6') return 'Sat, Sun';
+  return sorted.map(d => DAY_SHORT_NAMES[d]).join(', ');
+}
+
+function navigateTo(screenName) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const target = document.getElementById(`screen-${screenName}`);
+  if (target) target.classList.add('active');
+
+  const navTab = ['home', 'alarms', 'sleep', 'settings'].includes(screenName) ? screenName : null;
+  if (navTab) {
+    document.querySelectorAll('.bottom-nav .nav-item').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.screen === navTab);
+    });
+  }
+  if (screenName === 'settings') refreshPermissionStatus();
+  if (screenName === 'sounds') renderSoundLibrary();
+}
+
+document.querySelectorAll('.bottom-nav .nav-item').forEach(btn => {
+  btn.addEventListener('click', () => navigateTo(btn.dataset.screen));
 });
+
+document.getElementById('homeBriefingBtn')?.addEventListener('click', () => navigateTo('briefing'));
+document.getElementById('homeSettingsBtn')?.addEventListener('click', () => navigateTo('settings'));
+document.getElementById('quickSleepBtn')?.addEventListener('click', () => navigateTo('sleep'));
+document.getElementById('quickSoundsBtn')?.addEventListener('click', () => {
+  soundPickerTarget = 'global';
+  navigateTo('sounds');
+});
+document.getElementById('homeAddAlarmBtn')?.addEventListener('click', () => openAlarmEditor(null));
+document.getElementById('alarmsTabAddBtn')?.addEventListener('click', () => openAlarmEditor(null));
+document.getElementById('alarmsTabSoundsBtn')?.addEventListener('click', () => {
+  soundPickerTarget = 'global';
+  navigateTo('sounds');
+});
+document.getElementById('settingsOpenBriefingBtn')?.addEventListener('click', () => navigateTo('briefing'));
+document.getElementById('briefingBackBtn')?.addEventListener('click', () => navigateTo('settings'));
+document.getElementById('detailBackBtn')?.addEventListener('click', () => navigateTo('alarms'));
+document.getElementById('editBackBtn')?.addEventListener('click', () => navigateTo('alarms'));
+document.getElementById('soundsBackBtn')?.addEventListener('click', () => {
+  stopSoundPreview();
+  navigateTo(soundPickerTarget === 'edit' ? 'alarm-edit' : 'alarms');
+});
+
+function renderAlarmRowHTML(alarm) {
+  const disp = formatAlarmDisplay(alarm.time);
+  const timeText = use24Hour ? disp.main : `${disp.main} ${disp.ampm}`;
+  return `
+    <div class="alarm-row ${alarm.enabled ? '' : 'inactive'}" data-alarm-id="${alarm.id}">
+      <div class="alarm-row-left">
+        <div class="alarm-row-top">
+          <span class="alarm-row-time">${timeText}</span>
+          <span class="alarm-row-title">${alarm.title || 'Alarm'}</span>
+        </div>
+        <div class="alarm-row-days">${formatDaysSummary(alarm.days)} • ${getSoundDisplayName(alarm.sound)}</div>
+      </div>
+      <div class="alarm-row-actions">
+        <label class="neu-switch" onclick="event.stopPropagation()">
+          <input type="checkbox" class="alarm-toggle-input" data-alarm-id="${alarm.id}" ${alarm.enabled ? 'checked' : ''} />
+          <span class="neu-slider"></span>
+        </label>
+      </div>
+    </div>
+  `;
+}
+
+function renderAllAlarmsUI() {
+  const homeList = document.getElementById('homeAlarmList');
+  const tabList = document.getElementById('alarmsTabList');
+  const html = alarms.length
+    ? alarms.map(renderAlarmRowHTML).join('')
+    : '<p class="muted" style="text-align:center; padding:12px 0;">No alarms yet. Tap + to create one.</p>';
+  if (homeList) homeList.innerHTML = html;
+  if (tabList) tabList.innerHTML = html;
+
+  document.querySelectorAll('.alarm-row').forEach(row => {
+    row.addEventListener('click', () => openAlarmDetail(row.dataset.alarmId));
+  });
+  document.querySelectorAll('.alarm-toggle-input').forEach(chk => {
+    chk.addEventListener('change', (e) => {
+      const target = alarms.find(a => a.id === e.target.dataset.alarmId);
+      if (!target) return;
+      target.enabled = e.target.checked;
+      saveSettings();
+      renderAllAlarmsUI();
+      updateClock();
+      syncNativeAlarms(target.enabled);
+    });
+  });
+}
+
+function openAlarmDetail(alarmId) {
+  const alarm = alarms.find(a => a.id === alarmId);
+  if (!alarm) return;
+  selectedDetailAlarmId = alarmId;
+  const disp = formatAlarmDisplay(alarm.time);
+  document.getElementById('detailTime').textContent = disp.main;
+  document.getElementById('detailAmPm').textContent = disp.ampm;
+  document.getElementById('detailTitle').textContent = alarm.title || 'Alarm';
+  document.getElementById('detailDays').textContent = formatDaysSummary(alarm.days);
+  document.getElementById('detailSound').textContent = getSoundDisplayName(alarm.sound);
+  document.getElementById('detailVibrate').textContent = alarm.vibrate !== false ? 'On' : 'Off';
+  document.getElementById('detailBriefing').textContent = alarm.briefing !== false ? 'Enabled' : 'Off';
+  document.getElementById('detailActiveLabel').textContent = alarm.enabled ? 'Active' : 'Paused';
+  const ring = document.getElementById('detailClockRing');
+  if (ring) ring.style.setProperty('--ring-glow-intensity', alarm.enabled ? '0.85' : '0.25');
+  navigateTo('alarm-detail');
+}
+
+document.getElementById('detailToggleActiveBtn')?.addEventListener('click', () => {
+  const alarm = alarms.find(a => a.id === selectedDetailAlarmId);
+  if (!alarm) return;
+  alarm.enabled = !alarm.enabled;
+  saveSettings();
+  renderAllAlarmsUI();
+  openAlarmDetail(alarm.id);
+  syncNativeAlarms(alarm.enabled);
+});
+
+document.getElementById('detailToggleVibrateBtn')?.addEventListener('click', () => {
+  const alarm = alarms.find(a => a.id === selectedDetailAlarmId);
+  if (!alarm) return;
+  alarm.vibrate = alarm.vibrate === false;
+  saveSettings();
+  openAlarmDetail(alarm.id);
+  syncNativeAlarms(false);
+});
+
+document.getElementById('detailSoundBtn')?.addEventListener('click', () => {
+  const alarm = alarms.find(a => a.id === selectedDetailAlarmId);
+  if (!alarm) return;
+  openAlarmEditor(alarm.id);
+  soundPickerTarget = 'edit';
+  navigateTo('sounds');
+});
+
+document.getElementById('detailEditBtn')?.addEventListener('click', () => openAlarmEditor(selectedDetailAlarmId));
+document.getElementById('detailEditQuickBtn')?.addEventListener('click', () => openAlarmEditor(selectedDetailAlarmId));
+
+document.getElementById('detailDeleteBtn')?.addEventListener('click', () => {
+  if (!selectedDetailAlarmId) return;
+  alarms = alarms.filter(a => a.id !== selectedDetailAlarmId);
+  selectedDetailAlarmId = null;
+  saveSettings();
+  renderAllAlarmsUI();
+  syncNativeAlarms(false);
+  navigateTo('alarms');
+});
+
+// Create / Edit Alarm Wheel State
+let editorHour24 = 7;
+let editorMinute = 30;
+let editorSound = 'sunrise';
+
+function syncEditorWheelUI() {
+  const hValEl = document.getElementById('editHourVal');
+  const mValEl = document.getElementById('editMinVal');
+  const amPmCol = document.getElementById('editAmPmCol');
+  const amBtn = document.getElementById('editAmBtn');
+  const pmBtn = document.getElementById('editPmBtn');
+  if (!hValEl || !mValEl) return;
+
+  if (use24Hour) {
+    hValEl.textContent = String(editorHour24).padStart(2, '0');
+    if (amPmCol) amPmCol.classList.add('hidden');
+  } else {
+    const h12 = editorHour24 % 12 || 12;
+    hValEl.textContent = String(h12).padStart(2, '0');
+    if (amPmCol) amPmCol.classList.remove('hidden');
+    if (amBtn) amBtn.classList.toggle('active', editorHour24 < 12);
+    if (pmBtn) pmBtn.classList.toggle('active', editorHour24 >= 12);
+  }
+  mValEl.textContent = String(editorMinute).padStart(2, '0');
+}
+
+function openAlarmEditor(alarmId) {
+  editingAlarmId = alarmId;
+  const existing = alarmId ? alarms.find(a => a.id === alarmId) : null;
+  document.getElementById('editScreenTitle').textContent = existing ? 'EDIT ALARM' : 'CREATE ALARM';
+
+  const [hStr, mStr] = ((existing && existing.time) || '07:30').split(':');
+  editorHour24 = parseInt(hStr, 10) || 0;
+  editorMinute = parseInt(mStr, 10) || 0;
+  editorSound = (existing && existing.sound) || 'sunrise';
+
+  syncEditorWheelUI();
+  document.getElementById('editAlarmTitle').value = (existing && existing.title) || 'Work Day';
+  document.getElementById('editAlarmVibrate').checked = existing ? existing.vibrate !== false : true;
+  document.getElementById('editAlarmSnooze').value = String((existing && existing.snoozeMins) || 10);
+  document.getElementById('editAlarmGradual').checked = existing ? existing.gradual !== false : true;
+  document.getElementById('editAlarmDismiss').value = (existing && existing.dismissMode) || 'tap';
+  document.getElementById('editAlarmBriefing').checked = existing ? existing.briefing !== false : true;
+  document.getElementById('editSoundLabel').textContent = getSoundDisplayName(editorSound);
+
+  const activeDays = existing ? existing.days : [1, 2, 3, 4, 5];
+  document.querySelectorAll('#editDaysRow .day-circle').forEach(btn => {
+    btn.classList.toggle('active', activeDays.includes(parseInt(btn.dataset.day, 10)));
+  });
+
+  navigateTo('alarm-edit');
+}
+
+document.getElementById('editHourUp')?.addEventListener('click', () => { editorHour24 = (editorHour24 + 1) % 24; syncEditorWheelUI(); });
+document.getElementById('editHourDown')?.addEventListener('click', () => { editorHour24 = (editorHour24 + 23) % 24; syncEditorWheelUI(); });
+document.getElementById('editMinUp')?.addEventListener('click', () => { editorMinute = (editorMinute + 1) % 60; syncEditorWheelUI(); });
+document.getElementById('editMinDown')?.addEventListener('click', () => { editorMinute = (editorMinute + 59) % 60; syncEditorWheelUI(); });
+document.getElementById('editAmBtn')?.addEventListener('click', () => { if (editorHour24 >= 12) editorHour24 -= 12; syncEditorWheelUI(); });
+document.getElementById('editPmBtn')?.addEventListener('click', () => { if (editorHour24 < 12) editorHour24 += 12; syncEditorWheelUI(); });
+
+document.querySelectorAll('#editDaysRow .day-circle').forEach(btn => {
+  btn.addEventListener('click', () => btn.classList.toggle('active'));
+});
+
+document.getElementById('editSoundRow')?.addEventListener('click', () => {
+  soundPickerTarget = 'edit';
+  navigateTo('sounds');
+});
+
+document.getElementById('editSaveAlarmBtn')?.addEventListener('click', () => {
+  const time = `${String(editorHour24).padStart(2, '0')}:${String(editorMinute).padStart(2, '0')}`;
+  const days = [...document.querySelectorAll('#editDaysRow .day-circle.active')]
+    .map(b => parseInt(b.dataset.day, 10));
+  const newObj = {
+    id: editingAlarmId || `alarm_${Date.now()}`,
+    time,
+    title: document.getElementById('editAlarmTitle').value.trim() || 'Alarm',
+    days: days.length ? days : [new Date().getDay()],
+    enabled: true,
+    sound: editorSound,
+    vibrate: document.getElementById('editAlarmVibrate').checked,
+    snoozeMins: parseInt(document.getElementById('editAlarmSnooze').value, 10) || 10,
+    gradual: document.getElementById('editAlarmGradual').checked,
+    dismissMode: document.getElementById('editAlarmDismiss').value,
+    briefing: document.getElementById('editAlarmBriefing').checked
+  };
+
+  if (editingAlarmId) {
+    const idx = alarms.findIndex(a => a.id === editingAlarmId);
+    if (idx >= 0) alarms[idx] = newObj;
+    else alarms.push(newObj);
+  } else {
+    alarms.push(newObj);
+  }
+
+  saveSettings();
+  renderAllAlarmsUI();
+  updateClock();
+  syncNativeAlarms(true);
+  navigateTo('home');
+});
+
+// Sound Library & Preview
+let selectedSoundCategory = 'all';
+function stopSoundPreview() {
+  if (previewSynthInterval) { clearInterval(previewSynthInterval); previewSynthInterval = null; }
+  if (previewAudioCtx) { previewAudioCtx.close().catch(() => {}); previewAudioCtx = null; }
+  previewingSoundId = null;
+}
+
+function toggleSoundPreview(soundId) {
+  if (previewingSoundId === soundId) {
+    stopSoundPreview();
+    renderSoundLibrary();
+    return;
+  }
+  stopSoundPreview();
+  const vol = (parseInt(document.getElementById('soundPreviewVol')?.value || musicVolEl.value, 10) || 80) / 100;
+  previewAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (previewAudioCtx.state === 'suspended') previewAudioCtx.resume().catch(() => {});
+  previewMasterGain = previewAudioCtx.createGain();
+  previewMasterGain.gain.value = vol * 0.4;
+  previewMasterGain.connect(previewAudioCtx.destination);
+  previewSynthInterval = createSoundscapeOnContext(previewAudioCtx, previewMasterGain, soundId);
+  previewingSoundId = soundId;
+  renderSoundLibrary();
+}
+
+function renderSoundLibrary() {
+  const listEl = document.getElementById('soundLibraryList');
+  if (!listEl) return;
+  const activeId = soundPickerTarget === 'edit' ? editorSound : (alarms[0] && alarms[0].sound) || 'sunrise';
+  const items = selectedSoundCategory === 'all'
+    ? SOUNDSCAPE_CATALOG
+    : SOUNDSCAPE_CATALOG.filter(s => s.category === selectedSoundCategory);
+
+  listEl.innerHTML = items.map(item => {
+    const isSelected = item.id === activeId;
+    const isPlaying = item.id === previewingSoundId;
+    return `
+      <div class="sound-card ${isSelected ? 'selected' : ''}" data-sound-id="${item.id}">
+        <div class="sound-card-left">
+          <div class="sound-thumb">♪</div>
+          <div>
+            <div class="sound-name">${item.name}</div>
+            <div class="sound-cat">${item.subtitle}</div>
+          </div>
+        </div>
+        <button class="circle-btn sm ${isPlaying ? 'circle-btn-green' : 'recessed'} sound-preview-btn" data-sound-id="${item.id}" type="button">
+          ${isPlaying ? '■' : '▶'}
+        </button>
+      </div>
+    `;
+  }).join('');
+
+  listEl.querySelectorAll('.sound-card').forEach(card => {
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('.sound-preview-btn')) return;
+      const sid = card.dataset.soundId;
+      musicSourceEl.value = 'builtin';
+      if (soundPickerTarget === 'edit') {
+        editorSound = sid;
+        const lbl = document.getElementById('editSoundLabel');
+        if (lbl) lbl.textContent = getSoundDisplayName(sid);
+      } else if (alarms[0]) {
+        alarms[0].sound = sid;
+        saveSettings();
+      }
+      renderSoundLibrary();
+    });
+  });
+
+  listEl.querySelectorAll('.sound-preview-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleSoundPreview(btn.dataset.soundId);
+    });
+  });
+}
+
+document.querySelectorAll('#soundCategoryPills .cat-pill').forEach(pill => {
+  pill.addEventListener('click', () => {
+    selectedSoundCategory = pill.dataset.cat;
+    document.querySelectorAll('#soundCategoryPills .cat-pill').forEach(p => p.classList.toggle('active', p === pill));
+    renderSoundLibrary();
+  });
+});
+
+document.getElementById('soundPreviewVol')?.addEventListener('input', (e) => {
+  const valEl = document.getElementById('soundPreviewVolVal');
+  if (valEl) valEl.textContent = `${e.target.value}%`;
+  if (previewMasterGain && previewAudioCtx) {
+    previewMasterGain.gain.value = (parseInt(e.target.value, 10) / 100) * 0.4;
+  }
+});
+
+// Sleep Dashboard
+function updateSleepDurationUI() {
+  const bedEl = document.getElementById('sleepBedtime');
+  const wakeEl = document.getElementById('sleepWakeTime');
+  const durEl = document.getElementById('sleepDurationDisplay');
+  if (!bedEl || !wakeEl || !durEl) return;
+
+  const [bh, bm] = (bedEl.value || '23:00').split(':').map(Number);
+  const [wh, wm] = (wakeEl.value || '07:00').split(':').map(Number);
+  let mins = (wh * 60 + wm) - (bh * 60 + bm);
+  if (mins <= 0) mins += 1440;
+  const hrs = Math.floor(mins / 60);
+  const rem = mins % 60;
+  durEl.textContent = `${hrs}:${String(rem).padStart(2, '0')}`;
+  sleepConfig.bedtime = bedEl.value;
+  sleepConfig.wakeTime = wakeEl.value;
+}
+
+function stopSleepAudio() {
+  if (sleepSynthInterval) { clearInterval(sleepSynthInterval); sleepSynthInterval = null; }
+  if (sleepAudioCtx) { sleepAudioCtx.close().catch(() => {}); sleepAudioCtx = null; }
+  sleepPlaying = false;
+  const playBtn = document.getElementById('sleepPlayBtn');
+  if (playBtn) playBtn.innerHTML = '<svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>';
+}
+
+function startSleepAudio() {
+  stopSleepAudio();
+  const soundSel = document.getElementById('sleepSoundSelect')?.value || sleepConfig.sound || 'rain';
+  const vol = (parseInt(document.getElementById('sleepVol')?.value || sleepConfig.volume, 10) || 55) / 100;
+  sleepAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (sleepAudioCtx.state === 'suspended') sleepAudioCtx.resume().catch(() => {});
+  sleepMasterGain = sleepAudioCtx.createGain();
+  sleepMasterGain.gain.value = vol * 0.35;
+  sleepMasterGain.connect(sleepAudioCtx.destination);
+  sleepSynthInterval = createSoundscapeOnContext(sleepAudioCtx, sleepMasterGain, soundSel);
+  sleepPlaying = true;
+  const playBtn = document.getElementById('sleepPlayBtn');
+  if (playBtn) playBtn.innerHTML = '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg>';
+}
+
+document.getElementById('sleepBedtime')?.addEventListener('change', () => { updateSleepDurationUI(); saveSettings(); });
+document.getElementById('sleepWakeTime')?.addEventListener('change', () => { updateSleepDurationUI(); saveSettings(); });
+document.getElementById('sleepSoundSelect')?.addEventListener('change', (e) => {
+  sleepConfig.sound = e.target.value;
+  const nameEl = document.getElementById('sleepSoundName');
+  if (nameEl) nameEl.textContent = getSoundDisplayName(e.target.value);
+  if (sleepPlaying) startSleepAudio();
+  saveSettings();
+});
+document.getElementById('sleepVol')?.addEventListener('input', (e) => {
+  sleepConfig.volume = parseInt(e.target.value, 10) || 55;
+  const valEl = document.getElementById('sleepVolVal');
+  if (valEl) valEl.textContent = `${sleepConfig.volume}%`;
+  if (sleepMasterGain) sleepMasterGain.gain.value = (sleepConfig.volume / 100) * 0.35;
+});
+document.getElementById('sleepPlayBtn')?.addEventListener('click', () => {
+  if (sleepPlaying) stopSleepAudio();
+  else startSleepAudio();
+});
+
+document.querySelectorAll('#sleepTimerPresets .timer-chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    sleepConfig.timerMins = parseInt(chip.dataset.mins, 10) || 30;
+    document.querySelectorAll('#sleepTimerPresets .timer-chip').forEach(c => c.classList.toggle('active', c === chip));
+    saveSettings();
+  });
+});
+
+document.getElementById('toggleSleepTimerBtn')?.addEventListener('click', (e) => {
+  const countdownEl = document.getElementById('sleepCountdownLabel');
+  if (sleepTimerInterval) {
+    clearInterval(sleepTimerInterval);
+    sleepTimerInterval = null;
+    e.target.textContent = 'Start Sleep Timer';
+    if (countdownEl) countdownEl.textContent = 'Timer idle';
+    stopSleepAudio();
+    return;
+  }
+  sleepTimerRemainingSec = (sleepConfig.timerMins || 30) * 60;
+  if (!sleepPlaying) startSleepAudio();
+  e.target.textContent = 'Stop Sleep Timer';
+  const tick = () => {
+    const mins = Math.floor(sleepTimerRemainingSec / 60);
+    const secs = sleepTimerRemainingSec % 60;
+    if (countdownEl) countdownEl.textContent = `${mins}:${String(secs).padStart(2, '0')} remaining`;
+    if (sleepTimerRemainingSec <= 0) {
+      clearInterval(sleepTimerInterval);
+      sleepTimerInterval = null;
+      e.target.textContent = 'Start Sleep Timer';
+      if (countdownEl) countdownEl.textContent = 'Timer finished';
+      stopSleepAudio();
+    }
+    sleepTimerRemainingSec--;
+  };
+  tick();
+  sleepTimerInterval = setInterval(tick, 1000);
+});
+
+// Settings: 24-Hour & Native Permissions
+if (use24HourToggleEl) {
+  use24HourToggleEl.addEventListener('change', () => {
+    use24Hour = use24HourToggleEl.checked;
+    saveSettings();
+    updateClock();
+    renderAllAlarmsUI();
+  });
+}
+
+async function refreshPermissionStatus() {
+  const nativeAlarm = getNativeAlarm();
+  const exactEl = document.getElementById('permExactStatus');
+  const battEl = document.getElementById('permBatteryStatus');
+  if (!nativeAlarm || typeof nativeAlarm.getPermissionStatus !== 'function') {
+    if (exactEl) exactEl.textContent = 'Web mode (Android native permissions on APK)';
+    return;
+  }
+  try {
+    const st = await nativeAlarm.getPermissionStatus();
+    if (exactEl) {
+      exactEl.textContent = st.canScheduleExact && st.hasNotifications
+        ? 'Granted — Exact alarms & notifications active'
+        : 'Tap to grant Exact Alarm / Notification permission';
+    }
+    if (battEl) {
+      battEl.textContent = st.ignoringBatteryOptimizations
+        ? 'Unrestricted — Battery Saver won’t block alarms'
+        : 'Restricted — Tap to allow unrestricted background alarms';
+    }
+  } catch (_) {}
+}
+
+document.getElementById('permExactRow')?.addEventListener('click', async () => {
+  const nativeAlarm = getNativeAlarm();
+  if (nativeAlarm && typeof nativeAlarm.ensurePermissions === 'function') {
+    await nativeAlarm.ensurePermissions();
+    setTimeout(refreshPermissionStatus, 600);
+  }
+});
+document.getElementById('permBatteryRow')?.addEventListener('click', async () => {
+  const nativeAlarm = getNativeAlarm();
+  if (nativeAlarm && typeof nativeAlarm.openBatterySettings === 'function') {
+    await nativeAlarm.openBatterySettings();
+  }
+});
+
+// Swipe-up to dismiss on Active Alarm Overlay
+(function initSwipeDismiss() {
+  const hint = document.getElementById('swipeDismissHint');
+  if (!hint) return;
+  let startY = null;
+  hint.addEventListener('touchstart', (e) => {
+    startY = e.touches && e.touches[0] ? e.touches[0].clientY : null;
+  }, { passive: true });
+  hint.addEventListener('touchend', (e) => {
+    if (startY === null) return;
+    const endY = e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientY : startY;
+    if (startY - endY > 45) {
+      attemptDismissAlarm();
+    }
+    startY = null;
+  }, { passive: true });
+})();
+
+// Initialize VIANWAKE UI on load
+(function initVianwakeUI() {
+  if (document.getElementById('sleepBedtime')) document.getElementById('sleepBedtime').value = sleepConfig.bedtime || '23:00';
+  if (document.getElementById('sleepWakeTime')) document.getElementById('sleepWakeTime').value = sleepConfig.wakeTime || '07:00';
+  if (document.getElementById('sleepSoundSelect')) document.getElementById('sleepSoundSelect').value = sleepConfig.sound || 'rain';
+  if (document.getElementById('sleepSoundName')) document.getElementById('sleepSoundName').textContent = getSoundDisplayName(sleepConfig.sound || 'rain');
+  if (document.getElementById('sleepVol')) document.getElementById('sleepVol').value = String(sleepConfig.volume || 55);
+  if (document.getElementById('sleepVolVal')) document.getElementById('sleepVolVal').textContent = `${sleepConfig.volume || 55}%`;
+  updateSleepDurationUI();
+  renderAllAlarmsUI();
+})();

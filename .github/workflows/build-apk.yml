@@ -15,7 +15,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
 
       - name: Set up Java 21
         uses: actions/setup-java@v4
@@ -38,18 +38,18 @@ jobs:
 
       - name: Rename APK
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk WakeAI-${{ github.ref_name }}.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk VIANWAKE-${{ github.ref_name }}.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: WakeAI-APK
-          path: WakeAI-*.apk
+          name: VIANWAKE-APK
+          path: VIANWAKE-*.apk
 
       - name: Publish GitHub Release on Tag
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: WakeAI-*.apk
+          files: VIANWAKE-*.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

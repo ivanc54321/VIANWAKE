@@ -3,77 +3,358 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>WakeAI — Voice & Music Alarm</title>
+  <title>VIANWAKE — Smart Alarm &amp; AI Morning Show</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="app-shell">
-    <header class="top-bar">
-      <div class="brand">
-        <span class="brand-dot"></span>
-        <h1>WakeAI</h1>
-        <span class="version-pill" id="appVersionBadge">v1.0.5</span>
-      </div>
-      <div class="top-right">
-        <button id="checkUpdateBtn" class="btn btn-secondary btn-sm" type="button">Check Updates</button>
-        <span class="save-pill saved" id="saveStatus">Saved</span>
-        <button id="saveSettingsBtn" class="btn btn-primary btn-sm" type="button">Save Settings</button>
-        <div class="weather-pill" id="weatherPill">Weather: Not set</div>
-        <div class="clock-pill" id="liveClock">--:--:--</div>
-      </div>
-    </header>
-
+  <div class="vian-shell">
+    <!-- Update Banner (shown when GitHub release is available) -->
     <div id="updateBanner" class="update-banner hidden">
       <div id="updateBannerText">Update available!</div>
       <div class="row-gap">
-        <input type="text" id="githubRepoInput" value="ivanc54321/wakeai" placeholder="owner/repo (e.g. ivanc54321/wakeai)" class="repo-input" />
-        <a id="downloadUpdateLink" href="#" target="_blank" class="btn btn-accent btn-sm hidden">Download &amp; Install APK</a>
-        <button id="closeUpdateBannerBtn" class="btn btn-secondary btn-sm" type="button">×</button>
+        <a id="downloadUpdateLink" href="#" target="_blank" class="btn-pill btn-pill-green btn-pill-sm hidden">Download APK</a>
+        <button id="closeUpdateBannerBtn" class="btn-pill btn-pill-dark btn-pill-sm" type="button">Dismiss</button>
       </div>
     </div>
 
-    <main class="grid-layout">
-      <!-- Alarm & Audio Card -->
-      <section class="card alarm-card">
-        <div class="card-header">
-          <h2>Alarm &amp; Audio</h2>
-          <span class="status-badge" id="alarmStatus">Alarm Off</span>
+    <!-- ==================== 1. HOME SCREEN ==================== -->
+    <section id="screen-home" class="screen active">
+      <header class="vian-topbar">
+        <button id="homeBriefingBtn" class="circle-btn" type="button" title="AI Morning Briefing &amp; Voices" aria-label="AI Briefing">
+          <svg viewBox="0 0 24 24"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="15" y2="12"/><line x1="4" y1="17" x2="18" y2="17"/></svg>
+        </button>
+        <div class="vian-wordmark">
+          <span class="vian-wordmark-dot"></span>
+          <span>VIANWAKE</span>
+        </div>
+        <button id="homeSettingsBtn" class="circle-btn" type="button" title="Settings" aria-label="Settings">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.86 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </header>
+
+      <div class="neu-card">
+        <div class="clock-ring-wrap">
+          <div id="homeClockRing" class="clock-ring">
+            <div id="liveClock" class="clock-ring-time">07:00</div>
+            <div id="homeClockAmPm" class="clock-ring-ampm">AM</div>
+            <div id="homeDateLabel" class="clock-ring-sub">Mon, 14 Dec</div>
+          </div>
         </div>
 
-        <div class="time-picker-row">
-          <input type="time" id="alarmTime" value="07:00" />
-          <button id="toggleAlarmBtn" class="btn btn-primary">Set Alarm</button>
-          <button id="testNowBtn" class="btn btn-accent">Test Now</button>
+        <h2 id="homeGreeting" class="home-greeting">Good Morning</h2>
+
+        <div class="home-next-row">
+          <div class="next-alarm-meta">
+            <span class="next-alarm-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            </span>
+            <div>
+              <div class="next-alarm-label">Next Alarm</div>
+              <div id="homeNextAlarmTime" class="next-alarm-value">No alarm set</div>
+            </div>
+          </div>
+          <div id="homeNextCountdown" class="next-countdown muted">--</div>
         </div>
 
-        <div class="days-row" id="daysRow">
-          <button type="button" class="day-pill active" data-day="1">Mon</button>
-          <button type="button" class="day-pill active" data-day="2">Tue</button>
-          <button type="button" class="day-pill active" data-day="3">Wed</button>
-          <button type="button" class="day-pill active" data-day="4">Thu</button>
-          <button type="button" class="day-pill active" data-day="5">Fri</button>
-          <button type="button" class="day-pill" data-day="6">Sat</button>
-          <button type="button" class="day-pill" data-day="0">Sun</button>
+        <div class="home-controls-row">
+          <div class="home-quick-left">
+            <div class="quick-pill-wrap">
+              <button id="quickSleepBtn" class="circle-btn recessed" type="button" aria-label="Sleep">
+                <svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+              </button>
+              <span>Sleep</span>
+            </div>
+            <div class="quick-pill-wrap">
+              <button id="quickSoundsBtn" class="circle-btn recessed" type="button" aria-label="Sounds">
+                <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+              </button>
+              <span>Sounds</span>
+            </div>
+            <div class="quick-pill-wrap">
+              <button id="testNowBtn" class="circle-btn recessed" type="button" aria-label="Test Alarm">
+                <svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              </button>
+              <span>Test</span>
+            </div>
+          </div>
+
+          <button id="homeAddAlarmBtn" class="circle-btn lg circle-btn-green" type="button" title="Add Alarm" aria-label="Add Alarm">
+            <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="neu-card neu-card-compact">
+        <div class="row-gap" style="justify-content: space-between; margin-bottom: 6px;">
+          <span class="section-label" style="margin:0;">Scheduled Alarms</span>
+          <span id="weatherPill" class="muted">Weather: --</span>
+        </div>
+        <div id="homeAlarmList" class="alarm-list"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. ALARMS TAB ==================== -->
+    <section id="screen-alarms" class="screen">
+      <header class="vian-topbar">
+        <div class="vian-wordmark">
+          <span class="vian-wordmark-dot"></span>
+          <span>ALARMS</span>
+        </div>
+        <button id="alarmsTabAddBtn" class="circle-btn circle-btn-green" type="button" aria-label="Create Alarm">
+          <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+      </header>
+
+      <div class="neu-card">
+        <div class="row-gap" style="justify-content: space-between; margin-bottom: 8px;">
+          <div>
+            <div class="next-alarm-label">Upcoming</div>
+            <div id="alarmsTabNextSummary" class="next-alarm-value">No active alarms</div>
+          </div>
+          <button id="alarmsTabSoundsBtn" class="btn-pill btn-pill-dark btn-pill-sm" type="button">Sound Library</button>
+        </div>
+        <div id="alarmsTabList" class="alarm-list"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. ALARM DETAIL SCREEN ==================== -->
+    <section id="screen-alarm-detail" class="screen">
+      <header class="vian-topbar">
+        <button id="detailBackBtn" class="circle-btn" type="button" aria-label="Back">
+          <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <div class="vian-wordmark">
+          <span class="vian-wordmark-dot"></span>
+          <span>VIANWAKE</span>
+        </div>
+        <button id="detailEditBtn" class="circle-btn" type="button" aria-label="Edit Alarm">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+        </button>
+      </header>
+
+      <div class="neu-card">
+        <div class="clock-ring-wrap">
+          <div id="detailClockRing" class="clock-ring">
+            <div id="detailTime" class="clock-ring-time">07:30</div>
+            <div id="detailAmPm" class="clock-ring-ampm">AM</div>
+            <div id="detailTitle" class="clock-ring-sub">Work Day</div>
+          </div>
+        </div>
+
+        <div class="detail-accent-line"><div id="detailAccentFill" class="detail-accent-fill"></div></div>
+
+        <div class="detail-meta-grid">
+          <div class="detail-meta-item">
+            <div class="detail-meta-label">Schedule</div>
+            <div id="detailDays" class="detail-meta-val">Mon - Fri</div>
+          </div>
+          <div class="detail-meta-item">
+            <div class="detail-meta-label">Sound</div>
+            <div id="detailSound" class="detail-meta-val">Morning Sunrise</div>
+          </div>
+          <div class="detail-meta-item">
+            <div class="detail-meta-label">Vibration</div>
+            <div id="detailVibrate" class="detail-meta-val">On</div>
+          </div>
+          <div class="detail-meta-item">
+            <div class="detail-meta-label">AI Briefing</div>
+            <div id="detailBriefing" class="detail-meta-val">Enabled</div>
+          </div>
+        </div>
+
+        <div class="detail-controls-bar">
+          <div class="detail-ctrl-col">
+            <button id="detailToggleVibrateBtn" class="circle-btn recessed" type="button" aria-label="Toggle Vibration">
+              <svg viewBox="0 0 24 24"><rect x="7" y="4" width="10" height="16" rx="2"/><line x1="3" y1="8" x2="3" y2="16"/><line x1="21" y1="8" x2="21" y2="16"/></svg>
+            </button>
+            <span>Vibrate</span>
+          </div>
+          <div class="detail-ctrl-col">
+            <button id="detailSoundBtn" class="circle-btn recessed" type="button" aria-label="Change Sound">
+              <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            </button>
+            <span>Sound</span>
+          </div>
+          <div class="detail-ctrl-col">
+            <button id="detailToggleActiveBtn" class="circle-btn lg circle-btn-green" type="button" aria-label="Toggle Alarm">
+              <svg viewBox="0 0 24 24"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
+            </button>
+            <span id="detailActiveLabel">Active</span>
+          </div>
+          <div class="detail-ctrl-col">
+            <button id="detailEditQuickBtn" class="circle-btn recessed" type="button" aria-label="Edit">
+              <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            </button>
+            <span>Edit</span>
+          </div>
+          <div class="detail-ctrl-col">
+            <button id="detailDeleteBtn" class="circle-btn recessed" type="button" aria-label="Delete" style="color: var(--danger);">
+              <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+            </button>
+            <span>Delete</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 4. CREATE / EDIT ALARM SCREEN ==================== -->
+    <section id="screen-alarm-edit" class="screen">
+      <header class="vian-topbar">
+        <button id="editBackBtn" class="circle-btn" type="button" aria-label="Back">
+          <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <div id="editScreenTitle" class="vian-wordmark">CREATE ALARM</div>
+        <div style="width:42px;"></div>
+      </header>
+
+      <div class="neu-card">
+        <div class="time-wheel-card">
+          <div class="wheel-col">
+            <button id="editHourUp" class="wheel-step-btn" type="button">▲</button>
+            <div id="editHourVal" class="wheel-val">07</div>
+            <button id="editHourDown" class="wheel-step-btn" type="button">▼</button>
+          </div>
+          <div class="wheel-colon">:</div>
+          <div class="wheel-col">
+            <button id="editMinUp" class="wheel-step-btn" type="button">▲</button>
+            <div id="editMinVal" class="wheel-val">00</div>
+            <button id="editMinDown" class="wheel-step-btn" type="button">▼</button>
+          </div>
+          <div id="editAmPmCol" class="ampm-toggle">
+            <button id="editAmBtn" class="ampm-btn active" type="button">AM</button>
+            <button id="editPmBtn" class="ampm-btn" type="button">PM</button>
+          </div>
+        </div>
+
+        <div class="section-label">Repeat</div>
+        <div id="editDaysRow" class="days-circle-row">
+          <button type="button" class="day-circle active" data-day="1">M</button>
+          <button type="button" class="day-circle active" data-day="2">T</button>
+          <button type="button" class="day-circle active" data-day="3">W</button>
+          <button type="button" class="day-circle active" data-day="4">T</button>
+          <button type="button" class="day-circle active" data-day="5">F</button>
+          <button type="button" class="day-circle" data-day="6">S</button>
+          <button type="button" class="day-circle" data-day="0">S</button>
         </div>
 
         <div class="field-group">
-          <label for="musicSource">Wake-Up Music</label>
-          <div class="row-gap">
-            <select id="musicSource">
-              <option value="builtin">Built-in: Morning Sunrise (Ambient)</option>
-              <option value="custom">Custom Audio File (MP3 / WAV)</option>
-              <option value="video">Custom Video File (MP4 / WebM — Audio + Visual)</option>
-              <option value="youtube">YouTube URL (Audio + Visual)</option>
-            </select>
-            <input type="file" id="audioFileInput" accept="audio/*" hidden />
-            <button id="uploadAudioBtn" class="btn btn-secondary" type="button">Choose Audio</button>
-            <input type="file" id="videoFileInput" accept="video/*" hidden />
-            <button id="uploadVideoBtn" class="btn btn-secondary" type="button">Choose Video</button>
+          <label for="editAlarmTitle">Alarm Title</label>
+          <input type="text" id="editAlarmTitle" placeholder="Work Day" value="Work Day" />
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">Vibrate</div>
+            <div class="setting-sub">Pulse device vibration when ringing</div>
           </div>
-          <small id="selectedFileName" class="muted">Using built-in gentle sunrise synth</small>
-          <label class="checkbox-label">
+          <label class="neu-switch">
+            <input type="checkbox" id="editAlarmVibrate" checked />
+            <span class="neu-slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row setting-row-clickable" id="editSoundRow">
+          <div>
+            <div class="setting-title">Sound</div>
+            <div id="editSoundLabel" class="setting-sub">Morning Sunrise</div>
+          </div>
+          <span class="muted">›</span>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">Snooze Duration</div>
+          </div>
+          <select id="editAlarmSnooze" style="width:auto;">
+            <option value="5">5 min</option>
+            <option value="10" selected>10 min</option>
+            <option value="15">15 min</option>
+          </select>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">Gradual Volume</div>
+            <div class="setting-sub">Smooth fade-in when alarm starts</div>
+          </div>
+          <label class="neu-switch">
+            <input type="checkbox" id="editAlarmGradual" checked />
+            <span class="neu-slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">Dismiss Method</div>
+          </div>
+          <select id="editAlarmDismiss" style="width:auto;">
+            <option value="tap">Tap or Swipe</option>
+            <option value="math">Math Challenge</option>
+          </select>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">AI Morning Briefing</div>
+            <div class="setting-sub">Speak weather, tasks &amp; motivation</div>
+          </div>
+          <label class="neu-switch">
+            <input type="checkbox" id="editAlarmBriefing" checked />
+            <span class="neu-slider"></span>
+          </label>
+        </div>
+
+        <div style="margin-top: 16px;">
+          <button id="editSaveAlarmBtn" class="btn-pill btn-pill-green" type="button">Save Alarm</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 5. SOUND LIBRARY SCREEN ==================== -->
+    <section id="screen-sounds" class="screen">
+      <header class="vian-topbar">
+        <button id="soundsBackBtn" class="circle-btn" type="button" aria-label="Back">
+          <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <div class="vian-wordmark">ALARM SOUNDS</div>
+        <div style="width:42px;"></div>
+      </header>
+
+      <div id="soundCategoryPills" class="category-pills">
+        <button class="cat-pill active" data-cat="all" type="button">All</button>
+        <button class="cat-pill" data-cat="nature" type="button">Nature</button>
+        <button class="cat-pill" data-cat="ambient" type="button">Ambient</button>
+        <button class="cat-pill" data-cat="classic" type="button">Classic</button>
+        <button class="cat-pill" data-cat="media" type="button">YouTube / Custom</button>
+      </div>
+
+      <div id="soundLibraryList"></div>
+
+      <!-- Custom / YouTube Panel (Preserved from WakeAI) -->
+      <div class="neu-card">
+        <div class="section-label">Custom Media &amp; YouTube</div>
+        <div class="field-group">
+          <label for="musicSource">Active Media Source</label>
+          <select id="musicSource">
+            <option value="builtin">Built-in Soundscape</option>
+            <option value="custom">Custom Audio File (MP3 / WAV)</option>
+            <option value="video">Custom Video File (MP4 / WebM)</option>
+            <option value="youtube">YouTube URL (Audio + Visual)</option>
+          </select>
+        </div>
+        <div class="row-gap" style="margin-bottom: 10px;">
+          <input type="file" id="audioFileInput" accept="audio/*" hidden />
+          <button id="uploadAudioBtn" class="btn-pill btn-pill-dark btn-pill-sm" type="button">Choose Audio</button>
+          <input type="file" id="videoFileInput" accept="video/*" hidden />
+          <button id="uploadVideoBtn" class="btn-pill btn-pill-dark btn-pill-sm" type="button">Choose Video</button>
+        </div>
+        <small id="selectedFileName" class="muted">Using built-in soundscape</small>
+
+        <div class="setting-row" style="margin-top: 8px;">
+          <span class="setting-title" style="font-size:0.84rem;">Show video visual behind alarm</span>
+          <label class="neu-switch">
             <input type="checkbox" id="showVideoVisual" checked />
-            <span>Show video visual behind alarm</span>
+            <span class="neu-slider"></span>
           </label>
         </div>
 
@@ -82,62 +363,220 @@
             <label for="youtubeUrl">YouTube URL or Video ID</label>
             <input type="text" id="youtubeUrl" placeholder="https://www.youtube.com/watch?v=..." />
           </div>
-          <small id="youtubeStatus" class="muted">Plays with smooth fade-in &amp; ducking. Falls back to built-in synth if offline or embed-blocked.</small>
+          <small id="youtubeStatus" class="muted">Plays with smooth fade-in &amp; ducking. Falls back to built-in synth if offline.</small>
+        </div>
+      </div>
+
+      <div class="neu-card neu-card-compact">
+        <div class="field-group" style="margin-bottom: 0;">
+          <label for="soundPreviewVol">Preview &amp; Alarm Volume <span id="soundPreviewVolVal">80%</span></label>
+          <input type="range" id="soundPreviewVol" min="0" max="100" value="80" />
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 6. SLEEP SCREEN ==================== -->
+    <section id="screen-sleep" class="screen">
+      <header class="vian-topbar">
+        <div class="vian-wordmark">
+          <span class="vian-wordmark-dot"></span>
+          <span>SLEEP</span>
+        </div>
+        <div style="width:42px;"></div>
+      </header>
+
+      <div class="neu-card">
+        <div class="clock-ring-wrap">
+          <div id="sleepClockRing" class="clock-ring">
+            <div id="sleepDurationDisplay" class="clock-ring-time" style="font-size:2.7rem;">8:00</div>
+            <div class="clock-ring-ampm">HRS SLEEP</div>
+            <div id="sleepCountdownLabel" class="clock-ring-sub">Timer idle</div>
+          </div>
         </div>
 
-        <div class="sliders-grid">
-          <div class="field-group">
-            <label for="musicVol">Music Volume <span id="musicVolVal">80%</span></label>
-            <input type="range" id="musicVol" min="0" max="100" value="80" />
+        <div class="sleep-times-grid">
+          <div class="sleep-time-box">
+            <label for="sleepBedtime">Bedtime</label>
+            <input type="time" id="sleepBedtime" value="23:00" />
           </div>
-          <div class="field-group">
-            <label for="duckVol">Ducking Level <span id="duckVolVal">22%</span></label>
-            <input type="range" id="duckVol" min="5" max="60" value="22" />
+          <div class="sleep-time-box">
+            <label for="sleepWakeTime">Wake Up</label>
+            <input type="time" id="sleepWakeTime" value="07:00" />
           </div>
-          <div class="field-group">
-            <label for="fadeDuration">Fade-In <span id="fadeDurationVal">4s</span></label>
-            <input type="range" id="fadeDuration" min="1" max="15" value="4" />
+        </div>
+
+        <div class="section-label">Wind-Down Timer</div>
+        <div id="sleepTimerPresets" class="timer-presets">
+          <button class="timer-chip" data-mins="15" type="button">15m</button>
+          <button class="timer-chip active" data-mins="30" type="button">30m</button>
+          <button class="timer-chip" data-mins="45" type="button">45m</button>
+          <button class="timer-chip" data-mins="60" type="button">60m</button>
+        </div>
+
+        <button id="toggleSleepTimerBtn" class="btn-pill btn-pill-green" type="button">Start Sleep Timer</button>
+      </div>
+
+      <div class="neu-card">
+        <div class="row-gap" style="justify-content: space-between; margin-bottom: 10px;">
+          <div>
+            <div class="setting-title">Sleep Sounds</div>
+            <div id="sleepSoundName" class="setting-sub">Soft Rain</div>
           </div>
-          <div class="field-group">
-            <label for="voiceDelay">Voice Starts After <span id="voiceDelayVal">4s</span></label>
-            <input type="range" id="voiceDelay" min="1" max="15" value="4" />
-          </div>
-          <div class="field-group">
-            <label for="voiceBoost">Voice Booster <span id="voiceBoostVal">150%</span></label>
-            <input type="range" id="voiceBoost" min="100" max="300" step="10" value="150" />
-          </div>
+          <button id="sleepPlayBtn" class="circle-btn circle-btn-green" type="button" aria-label="Play Sleep Sound">
+            <svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          </button>
         </div>
 
         <div class="field-group">
-          <label for="snoozeMins">Snooze Duration</label>
-          <select id="snoozeMins">
-            <option value="5">5 minutes</option>
-            <option value="10" selected>10 minutes</option>
-            <option value="15">15 minutes</option>
+          <label for="sleepSoundSelect">Ambient Soundscape</label>
+          <select id="sleepSoundSelect">
+            <option value="rain">Soft Rain</option>
+            <option value="ocean">Ocean Waves</option>
+            <option value="rainforest">Rainforest</option>
+            <option value="deepspace">Deep Space</option>
+            <option value="breeze">Morning Breeze</option>
           </select>
         </div>
-      </section>
 
-      <!-- Dual-Host AI Voice Card -->
-      <section class="card voice-card">
-        <div class="card-header">
-          <h2>Dual-Host Morning Show</h2>
-          <button id="previewVoiceBtn" class="btn btn-secondary btn-sm">Preview Show</button>
+        <div class="field-group" style="margin-bottom: 4px;">
+          <label for="sleepVol">Sleep Volume <span id="sleepVolVal">55%</span></label>
+          <input type="range" id="sleepVol" min="5" max="100" value="55" />
         </div>
 
-        <div class="toggles-row">
-          <label class="checkbox-label">
-            <input type="checkbox" id="dualHostMode" checked />
-            <span>Two-Host Mode</span>
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">Bedtime Reminder</div>
+            <div class="setting-sub">Show reminder banner near bedtime</div>
+          </div>
+          <label class="neu-switch">
+            <input type="checkbox" id="bedtimeReminderToggle" checked />
+            <span class="neu-slider"></span>
           </label>
-          <label class="checkbox-label">
-            <input type="checkbox" id="aiScriptWriter" checked />
-            <span>Dynamic AI Script</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 7. SETTINGS SCREEN ==================== -->
+    <section id="screen-settings" class="screen">
+      <header class="vian-topbar">
+        <div class="vian-wordmark">
+          <span class="vian-wordmark-dot"></span>
+          <span>SETTINGS</span>
+        </div>
+        <div class="row-gap">
+          <span id="saveStatus" class="muted">Saved</span>
+          <button id="saveSettingsBtn" class="btn-pill btn-pill-green btn-pill-sm" type="button">Save</button>
+        </div>
+      </header>
+
+      <div class="neu-card">
+        <div class="section-label">Clock &amp; Display</div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">24-Hour Time Format</div>
+            <div class="setting-sub">Use 24-hour clock across app</div>
+          </div>
+          <label class="neu-switch">
+            <input type="checkbox" id="use24HourToggle" />
+            <span class="neu-slider"></span>
           </label>
-          <label class="checkbox-label">
-            <input type="checkbox" id="autoVaryScript" checked />
-            <span>Auto-vary each morning</span>
-          </label>
+        </div>
+      </div>
+
+      <div class="neu-card">
+        <div class="section-label">AI Morning Briefing &amp; Voices</div>
+        <div class="setting-row setting-row-clickable" id="settingsOpenBriefingBtn">
+          <div>
+            <div class="setting-title">Configure AI Show, Voices &amp; Context</div>
+            <div id="settingsBriefingSub" class="setting-sub">Gemini / ElevenLabs / OpenAI, Weather, Tasks, Gym</div>
+          </div>
+          <span class="muted">›</span>
+        </div>
+      </div>
+
+      <div class="neu-card">
+        <div class="section-label">Audio &amp; Alarm Defaults</div>
+        <div class="field-group">
+          <label for="musicVol">Alarm Volume <span id="musicVolVal">80%</span></label>
+          <input type="range" id="musicVol" min="0" max="100" value="80" />
+        </div>
+        <div class="field-group">
+          <label for="duckVol">Ducking Level (during speech) <span id="duckVolVal">22%</span></label>
+          <input type="range" id="duckVol" min="5" max="60" value="22" />
+        </div>
+        <div class="field-group">
+          <label for="fadeDuration">Fade-In Duration <span id="fadeDurationVal">4s</span></label>
+          <input type="range" id="fadeDuration" min="1" max="15" value="4" />
+        </div>
+        <div class="field-group">
+          <label for="voiceDelay">Voice Starts After <span id="voiceDelayVal">4s</span></label>
+          <input type="range" id="voiceDelay" min="1" max="15" value="4" />
+        </div>
+        <div class="field-group">
+          <label for="voiceBoost">Voice Booster <span id="voiceBoostVal">150%</span></label>
+          <input type="range" id="voiceBoost" min="100" max="300" step="10" value="150" />
+        </div>
+        <div class="setting-row">
+          <div class="setting-title">Default Snooze</div>
+          <select id="snoozeMins" style="width:auto;">
+            <option value="5">5 min</option>
+            <option value="10" selected>10 min</option>
+            <option value="15">15 min</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="neu-card">
+        <div class="section-label">Permissions &amp; Battery Saver</div>
+        <div class="setting-row setting-row-clickable" id="permExactRow">
+          <div>
+            <div class="setting-title">Exact Alarms &amp; Notifications</div>
+            <div id="permExactStatus" class="setting-sub">Checking...</div>
+          </div>
+          <span class="muted">Grant ›</span>
+        </div>
+        <div class="setting-row setting-row-clickable" id="permBatteryRow">
+          <div>
+            <div class="setting-title">Battery Optimisation</div>
+            <div id="permBatteryStatus" class="setting-sub">Exempt VIANWAKE for reliable morning wake-ups</div>
+          </div>
+          <span class="muted">Open ›</span>
+        </div>
+      </div>
+
+      <div class="neu-card">
+        <div class="section-label">About &amp; Updates</div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">VIANWAKE</div>
+            <div class="setting-sub">Version <span id="appVersionBadge">v1.1.0</span></div>
+          </div>
+          <button id="checkUpdateBtn" class="btn-pill btn-pill-dark btn-pill-sm" type="button">Check Updates</button>
+        </div>
+        <div class="field-group" style="margin-top:10px; margin-bottom:0;">
+          <label for="githubRepoInput">GitHub Release Repo</label>
+          <input type="text" id="githubRepoInput" value="ivanc54321/VIANWAKE" placeholder="owner/repo" />
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 8. AI BRIEFING & CONTENT SUB-SCREEN ==================== -->
+    <section id="screen-briefing" class="screen">
+      <header class="vian-topbar">
+        <button id="briefingBackBtn" class="circle-btn" type="button" aria-label="Back">
+          <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <div class="vian-wordmark">AI BRIEFING</div>
+        <button id="previewVoiceBtn" class="btn-pill btn-pill-green btn-pill-sm" type="button">Preview</button>
+      </header>
+
+      <!-- Dual-Host AI Voice Card -->
+      <div class="neu-card">
+        <div class="section-label">Dual-Host Morning Show</div>
+        <div class="toggles-wrap">
+          <label class="chip-check"><input type="checkbox" id="dualHostMode" checked /><span>Two-Host Mode</span></label>
+          <label class="chip-check"><input type="checkbox" id="aiScriptWriter" checked /><span>Dynamic AI Script</span></label>
+          <label class="chip-check"><input type="checkbox" id="autoVaryScript" checked /><span>Auto-vary</span></label>
         </div>
 
         <div class="field-group">
@@ -146,84 +585,74 @@
             <option value="gemini" selected>Gemini 3.8 Flash TTS (Natural AI Voices)</option>
             <option value="elevenlabs">ElevenLabs (Ultra-Realistic Voices)</option>
             <option value="openai">OpenAI / ChatGPT TTS (gpt-4o-mini-tts)</option>
-            <option value="browser">Browser Speech (Offline Dual-Voice Fallback)</option>
+            <option value="browser">Browser Speech (Offline Fallback)</option>
           </select>
         </div>
 
-        <!-- ElevenLabs Settings -->
         <div id="elevenlabsSettings" class="sub-panel">
           <div class="field-group">
-            <label for="elevenApiKey">ElevenLabs API Key <span class="muted">(saved locally)</span></label>
+            <label for="elevenApiKey">ElevenLabs API Key</label>
             <input type="password" id="elevenApiKey" placeholder="sk_..." autocomplete="off" />
           </div>
-          <div class="sliders-grid">
-            <div class="field-group">
-              <label for="elevenVoice1">Host 1 Voice ID (British Female)</label>
-              <input type="text" id="elevenVoice1" value="pFZP5JQG7iQjIQuC4Bku" placeholder="Voice ID (e.g. Lily British)" />
-            </div>
-            <div class="field-group">
-              <label for="elevenVoice2">Host 2 Voice ID (British Female)</label>
-              <input type="text" id="elevenVoice2" value="Xb7hH8MSUJpSbSDYk0k2" placeholder="Voice ID (e.g. Alice British)" />
-            </div>
+          <div class="field-group">
+            <label for="elevenVoice1">Host 1 Voice ID</label>
+            <input type="text" id="elevenVoice1" value="pFZP5JQG7iQjIQuC4Bku" />
           </div>
-          <small class="muted">Defaults: Lily (`pFZP5JQG7iQjIQuC4Bku`) &amp; Alice (`Xb7hH8MSUJpSbSDYk0k2`) — both British female. Paste any Voice ID from your ElevenLabs library.</small>
+          <div class="field-group">
+            <label for="elevenVoice2">Host 2 Voice ID</label>
+            <input type="text" id="elevenVoice2" value="Xb7hH8MSUJpSbSDYk0k2" />
+          </div>
         </div>
 
-        <!-- OpenAI Settings -->
         <div id="openaiSettings" class="sub-panel hidden">
           <div class="field-group">
-            <label for="openaiApiKey">OpenAI API Key <span class="muted">(saved locally; also powers AI rephrase)</span></label>
+            <label for="openaiApiKey">OpenAI API Key</label>
             <input type="password" id="openaiApiKey" placeholder="sk-..." autocomplete="off" />
           </div>
-          <div class="sliders-grid">
-            <div class="field-group">
-              <label for="openaiVoice1">Host 1 Voice</label>
-              <select id="openaiVoice1">
-                <option value="sage" selected>Sage (Calm, Warm)</option>
-                <option value="coral">Coral (Friendly, Expressive)</option>
-                <option value="nova">Nova (Bright, Clear)</option>
-                <option value="shimmer">Shimmer (Soft, Gentle)</option>
-                <option value="alloy">Alloy (Balanced)</option>
-              </select>
-            </div>
-            <div class="field-group">
-              <label for="openaiVoice2">Host 2 Voice</label>
-              <select id="openaiVoice2">
-                <option value="coral" selected>Coral (Upbeat, Encouraging)</option>
-                <option value="nova">Nova (Bright, Energetic)</option>
-                <option value="sage">Sage (Warm, Steady)</option>
-                <option value="shimmer">Shimmer (Gentle)</option>
-              </select>
-            </div>
+          <div class="field-group">
+            <label for="openaiVoice1">Host 1 Voice</label>
+            <select id="openaiVoice1">
+              <option value="sage" selected>Sage (Calm, Warm)</option>
+              <option value="coral">Coral (Friendly, Expressive)</option>
+              <option value="nova">Nova (Bright, Clear)</option>
+              <option value="shimmer">Shimmer (Soft, Gentle)</option>
+              <option value="alloy">Alloy (Balanced)</option>
+            </select>
           </div>
           <div class="field-group">
-            <label for="openaiStyle">Accent &amp; Tone Instruction</label>
+            <label for="openaiVoice2">Host 2 Voice</label>
+            <select id="openaiVoice2">
+              <option value="coral" selected>Coral (Upbeat, Encouraging)</option>
+              <option value="nova">Nova (Bright, Energetic)</option>
+              <option value="sage">Sage (Warm, Steady)</option>
+              <option value="shimmer">Shimmer (Gentle)</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="openaiStyle">Accent &amp; Tone</label>
             <input type="text" id="openaiStyle" value="Speak with a natural, candid British female accent—relaxed, warm, and matey." />
           </div>
         </div>
 
-        <!-- Gemini Settings -->
         <div id="geminiVoiceSettings" class="sub-panel hidden">
           <div class="field-group">
-            <label for="geminiApiKey">Gemini API Key <span class="muted">(saved locally; also powers AI rephrase)</span></label>
+            <label for="geminiApiKey">Gemini API Key</label>
             <input type="password" id="geminiApiKey" placeholder="AIza..." autocomplete="off" />
           </div>
-          <div class="sliders-grid">
-            <div class="field-group">
-              <label for="geminiVoice1">Host 1 (Calm Anchor)</label>
-              <select id="geminiVoice1">
-                <option value="Aoede" selected>Aoede (Warm, Natural)</option>
-                <option value="Kore">Kore (Clear, Calm)</option>
-                <option value="Leda">Leda (Soft, Gentle)</option>
-                <option value="Zephyr">Zephyr (Bright, Friendly)</option>
-              </select>
-            </div>
-            <div class="field-group">
-              <label for="geminiStyle1">Host 1 Tone</label>
-              <input type="text" id="geminiStyle1" value="Warm, candid, matey British female host" />
-            </div>
+          <div class="field-group">
+            <label for="geminiVoice1">Host 1 (Calm Anchor)</label>
+            <select id="geminiVoice1">
+              <option value="Aoede" selected>Aoede (Warm, Natural)</option>
+              <option value="Kore">Kore (Clear, Calm)</option>
+              <option value="Leda">Leda (Soft, Gentle)</option>
+              <option value="Zephyr">Zephyr (Bright, Friendly)</option>
+            </select>
           </div>
-          <div class="sliders-grid" id="geminiHost2Row">
+          <div class="field-group">
+            <label for="geminiStyle1">Host 1 Tone</label>
+            <input type="text" id="geminiStyle1" value="Warm, candid, matey British female host" />
+          </div>
+          <div id="geminiHost2Row">
             <div class="field-group">
               <label for="geminiVoice2">Host 2 (Co-Host / Hype)</label>
               <select id="geminiVoice2">
@@ -240,173 +669,184 @@
           </div>
         </div>
 
-        <!-- Browser Fallback Settings -->
         <div id="browserVoiceSettings" class="sub-panel hidden">
-          <div class="sliders-grid">
-            <div class="field-group">
-              <label for="voiceSelect1">Host 1 Browser Voice</label>
-              <select id="voiceSelect1"></select>
-            </div>
-            <div class="field-group">
-              <label for="voiceSelect2">Host 2 Browser Voice</label>
-              <select id="voiceSelect2"></select>
-            </div>
+          <div class="field-group">
+            <label for="voiceSelect1">Host 1 Browser Voice</label>
+            <select id="voiceSelect1"></select>
           </div>
-          <div class="sliders-grid">
-            <div class="field-group">
-              <label for="voiceRate">Speed <span id="voiceRateVal">0.95x</span></label>
-              <input type="range" id="voiceRate" min="0.7" max="1.3" step="0.05" value="0.95" />
-            </div>
-            <div class="field-group">
-              <label for="voicePitch">Host 2 Pitch Boost <span id="voicePitchVal">1.08</span></label>
-              <input type="range" id="voicePitch" min="0.9" max="1.3" step="0.02" value="1.08" />
-            </div>
+          <div class="field-group">
+            <label for="voiceSelect2">Host 2 Browser Voice</label>
+            <select id="voiceSelect2"></select>
+          </div>
+          <div class="field-group">
+            <label for="voiceRate">Speed <span id="voiceRateVal">0.95x</span></label>
+            <input type="range" id="voiceRate" min="0.7" max="1.3" step="0.05" value="0.95" />
+          </div>
+          <div class="field-group">
+            <label for="voicePitch">Host 2 Pitch Boost <span id="voicePitchVal">1.08</span></label>
+            <input type="range" id="voicePitch" min="0.9" max="1.3" step="0.02" value="1.08" />
           </div>
         </div>
 
-        <small id="voiceStatusMsg" class="muted">Add an ElevenLabs, OpenAI, or Gemini key for natural AI voices. Without a key, falls back to browser speech.</small>
+        <small id="voiceStatusMsg" class="muted">Add an ElevenLabs, OpenAI, or Gemini key for natural AI voices.</small>
 
-        <div class="field-group">
-          <div class="card-header">
-            <label for="wakeScript">Host 1 Opening Script</label>
-            <button id="rephraseBtn" class="btn btn-secondary btn-sm" type="button">Rephrase with AI</button>
+        <div class="field-group" style="margin-top: 12px;">
+          <div class="row-gap" style="justify-content: space-between;">
+            <label for="wakeScript" style="margin:0;">Host 1 Opening Script</label>
+            <button id="rephraseBtn" class="btn-pill btn-pill-dark btn-pill-sm" type="button">Rephrase with AI</button>
           </div>
           <textarea id="wakeScript" rows="3">Wakey, wakey Ivan, it's {time}. Switch the boiler on first, then get straight into the shower—no faffing about, it'll wake you right up.</textarea>
         </div>
 
-        <div class="toggles-row">
-          <label class="checkbox-label">
-            <input type="checkbox" id="includeTimeDate" checked />
-            <span>Time &amp; date</span>
-          </label>
-          <label class="checkbox-label">
-            <input type="checkbox" id="includeWeather" checked />
-            <span>Weather</span>
-          </label>
-          <label class="checkbox-label">
-            <input type="checkbox" id="includeSchedule" checked />
-            <span>Schedule</span>
-          </label>
-          <label class="checkbox-label">
-            <input type="checkbox" id="includeTasks" checked />
-            <span>Google Tasks</span>
-          </label>
-          <label class="checkbox-label">
-            <input type="checkbox" id="includeGym" checked />
-            <span>Gym Motivation</span>
-          </label>
+        <div class="toggles-wrap">
+          <label class="chip-check"><input type="checkbox" id="includeTimeDate" checked /><span>Time &amp; date</span></label>
+          <label class="chip-check"><input type="checkbox" id="includeWeather" checked /><span>Weather</span></label>
+          <label class="chip-check"><input type="checkbox" id="includeSchedule" checked /><span>Schedule</span></label>
+          <label class="chip-check"><input type="checkbox" id="includeTasks" checked /><span>Tasks</span></label>
+          <label class="chip-check"><input type="checkbox" id="includeGym" checked /><span>Gym</span></label>
         </div>
-      </section>
+      </div>
 
-      <!-- Extra Context & Gym Motivation Card -->
-      <section class="card context-card">
-        <div class="card-header">
-          <h2>Extra Context &amp; Gym Motivation</h2>
-          <span class="status-badge active">Used by Host 2</span>
-        </div>
-
-        <div class="sliders-grid">
-          <div class="field-group">
-            <label for="gymFocus">Today's Gym Focus</label>
-            <select id="gymFocus">
-              <option value="Push day (chest, shoulders, triceps)">Push Day</option>
-              <option value="Pull day (back and biceps)">Pull Day</option>
-              <option value="Leg day">Leg Day</option>
-              <option value="Full body workout">Full Body</option>
-              <option value="Cardio and conditioning">Cardio</option>
-              <option value="Rest and active recovery">Rest / Recovery</option>
-            </select>
-          </div>
-          <div class="field-group">
-            <label for="gymTone">Motivation Style</label>
-            <select id="gymTone">
-              <option value="warm and encouraging">Warm &amp; Encouraging</option>
-              <option value="playful and energetic">Playful &amp; Energetic</option>
-              <option value="focused and disciplined">Focused Coach</option>
-            </select>
-          </div>
-        </div>
-
+      <!-- Extra Context & Gym -->
+      <div class="neu-card">
+        <div class="section-label">Extra Context &amp; Gym Motivation</div>
         <div class="field-group">
-          <div class="card-header">
-            <label for="extraContext">Personal Context &amp; Notes <span class="muted">(keep adding anything you want them to know)</span></label>
-            <button id="saveNoteBtn" class="btn btn-secondary btn-sm" type="button">Save Note to History</button>
-          </div>
-          <textarea id="extraContext" rows="3" placeholder="e.g., Remind me to drink water before coffee. I'm building my WakeAI app this week. Suggest a quick healthy breakfast if it's cold outside."></textarea>
+          <label for="gymFocus">Today's Gym Focus</label>
+          <select id="gymFocus">
+            <option value="Push day (chest, shoulders, triceps)">Push Day</option>
+            <option value="Pull day (back and biceps)">Pull Day</option>
+            <option value="Leg day">Leg Day</option>
+            <option value="Full body workout">Full Body</option>
+            <option value="Cardio and conditioning">Cardio</option>
+            <option value="Rest and active recovery">Rest / Recovery</option>
+          </select>
         </div>
-
         <div class="field-group">
-          <label>Previous Notes <span class="muted">(click Use to restore)</span></label>
-          <ul id="notesHistoryList" class="notes-history"></ul>
+          <label for="gymTone">Motivation Style</label>
+          <select id="gymTone">
+            <option value="warm and encouraging">Warm &amp; Encouraging</option>
+            <option value="playful and energetic">Playful &amp; Energetic</option>
+            <option value="focused and disciplined">Focused Coach</option>
+          </select>
         </div>
-      </section>
+        <div class="field-group">
+          <div class="row-gap" style="justify-content: space-between;">
+            <label for="extraContext" style="margin:0;">Personal Context &amp; Notes</label>
+            <button id="saveNoteBtn" class="btn-pill btn-pill-dark btn-pill-sm" type="button">Save Note</button>
+          </div>
+          <textarea id="extraContext" rows="3" placeholder="e.g., Remind me to drink water before coffee..."></textarea>
+        </div>
+        <ul id="notesHistoryList" class="notes-history"></ul>
+      </div>
 
-      <!-- Local Weather Card -->
-      <section class="card weather-card">
-        <div class="card-header">
-          <h2>Local Weather</h2>
-          <button id="useLocationBtn" class="btn btn-secondary btn-sm" type="button">Use My Location</button>
+      <!-- Weather -->
+      <div class="neu-card">
+        <div class="row-gap" style="justify-content: space-between; margin-bottom: 10px;">
+          <div class="section-label" style="margin:0;">Local Weather</div>
+          <button id="useLocationBtn" class="btn-pill btn-pill-dark btn-pill-sm" type="button">Use Location</button>
         </div>
         <div class="row-gap">
-          <input type="text" id="cityInput" placeholder="Enter city or area (e.g., Westwood Cross, Kent, UK)" value="Westwood Cross, Kent, UK" />
-          <select id="tempUnit">
+          <input type="text" id="cityInput" placeholder="City or area" value="Westwood Cross, Kent, UK" />
+          <select id="tempUnit" style="width:auto;">
             <option value="celsius">°C</option>
             <option value="fahrenheit">°F</option>
           </select>
-          <button id="fetchWeatherBtn" class="btn btn-primary btn-sm" type="button">Update</button>
+          <button id="fetchWeatherBtn" class="btn-pill btn-pill-green btn-pill-sm" type="button">Update</button>
         </div>
         <div id="weatherDetails" class="weather-details muted">Loading weather...</div>
-      </section>
+      </div>
 
-      <!-- Google Tasks Card -->
-      <section class="card tasks-card">
-        <div class="card-header">
-          <h2>Google Tasks</h2>
-          <span class="status-badge">Synced on Export</span>
-        </div>
-        <div class="add-event-row">
-          <input type="text" id="taskInput" placeholder="Add a task (e.g., Pack gym bag, Reply to email...)" />
-          <button id="addTaskBtn" class="btn btn-primary btn-sm" type="button">Add</button>
+      <!-- Tasks -->
+      <div class="neu-card">
+        <div class="section-label">Tasks</div>
+        <div class="row-gap">
+          <input type="text" id="taskInput" placeholder="Add a task..." />
+          <button id="addTaskBtn" class="btn-pill btn-pill-green btn-pill-sm" type="button">Add</button>
         </div>
         <ul id="tasksList" class="schedule-list"></ul>
-      </section>
+      </div>
 
-      <!-- Morning Schedule Card -->
-      <section class="card schedule-card">
-        <div class="card-header">
-          <h2>Morning Schedule / Calendar</h2>
-          <div class="row-gap">
+      <!-- Morning Schedule -->
+      <div class="neu-card">
+        <div class="row-gap" style="justify-content: space-between; margin-bottom: 10px;">
+          <div class="section-label" style="margin:0;">Morning Schedule</div>
+          <div>
             <input type="file" id="icsInput" accept=".ics" hidden />
-            <button id="importIcsBtn" class="btn btn-secondary btn-sm" type="button">Import .ics</button>
+            <button id="importIcsBtn" class="btn-pill btn-pill-dark btn-pill-sm" type="button">Import .ics</button>
           </div>
         </div>
-        <div class="add-event-row">
-          <input type="time" id="eventTime" value="09:00" />
-          <input type="text" id="eventTitle" placeholder="e.g., Team standup, Dentist, Gym..." />
-          <button id="addEventBtn" class="btn btn-primary btn-sm" type="button">Add</button>
+        <div class="row-gap">
+          <input type="time" id="eventTime" value="09:00" style="width:120px;" />
+          <input type="text" id="eventTitle" placeholder="Event title..." />
+          <button id="addEventBtn" class="btn-pill btn-pill-green btn-pill-sm" type="button">Add</button>
         </div>
         <ul id="scheduleList" class="schedule-list"></ul>
-      </section>
-    </main>
+      </div>
+    </section>
+
+    <!-- ==================== BOTTOM NAVIGATION ==================== -->
+    <nav class="bottom-nav" aria-label="Main Navigation">
+      <button class="nav-item active" data-screen="home" type="button">
+        <svg viewBox="0 0 24 24"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>
+        <span>Home</span>
+      </button>
+      <button class="nav-item" data-screen="alarms" type="button">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3L2 6"/><path d="M22 6l-3-3"/></svg>
+        <span>Alarms</span>
+      </button>
+      <button class="nav-item" data-screen="sleep" type="button">
+        <svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <span>Sleep</span>
+      </button>
+      <button class="nav-item" data-screen="settings" type="button">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.86 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>Settings</span>
+      </button>
+    </nav>
   </div>
 
-  <!-- Active Alarm Overlay -->
-  <div id="alarmOverlay" class="overlay hidden">
+  <!-- ==================== ACTIVE ALARM OVERLAY ==================== -->
+  <div id="alarmOverlay" class="alarm-overlay hidden">
     <div id="overlayMediaBg" class="overlay-media-bg hidden">
       <video id="bgVideoEl" class="bg-video hidden" playsinline loop></video>
       <div id="ytPlayerMount" class="yt-mount"></div>
       <div class="overlay-scrim"></div>
     </div>
-    <div class="overlay-card">
-      <div class="overlay-left">
-        <div class="overlay-time" id="overlayTime">07:00</div>
-        <p class="overlay-status" id="overlayStatus">Playing wake-up music...</p>
-        <div class="overlay-actions">
-          <button id="snoozeBtn" class="btn btn-secondary btn-lg">Snooze</button>
-          <button id="dismissBtn" class="btn btn-danger btn-lg">Dismiss</button>
+
+    <div class="alarm-overlay-inner">
+      <div class="vian-wordmark" style="margin-top:6px;">
+        <span class="vian-wordmark-dot"></span>
+        <span>VIANWAKE</span>
+      </div>
+
+      <div class="clock-ring-wrap">
+        <div class="clock-ring pulsing" style="--ring-glow-intensity: 1;">
+          <div id="overlayTime" class="clock-ring-time">07:30</div>
+          <div id="overlayAmPm" class="clock-ring-ampm">AM</div>
+          <div id="overlayAlarmTitle" class="clock-ring-sub">Work Day</div>
         </div>
       </div>
-      <div class="overlay-transcript" id="overlayTranscript"></div>
+
+      <p id="overlayStatus" class="muted" style="text-align:center; margin:0;">Playing wake-up sound...</p>
+
+      <div id="overlayTranscript" class="overlay-transcript"></div>
+
+      <div id="mathChallengeBox" class="math-challenge-box hidden">
+        <div class="section-label">Solve to Dismiss</div>
+        <div id="mathQuestionText" class="math-question">12 + 8 = ?</div>
+        <div class="row-gap">
+          <input type="number" id="mathAnswerInput" placeholder="Answer" inputmode="numeric" />
+          <button id="mathSubmitBtn" class="btn-pill btn-pill-green btn-pill-sm" type="button" style="width:auto;">Check</button>
+        </div>
+      </div>
+
+      <div class="overlay-actions-col">
+        <button id="dismissBtn" class="circle-btn xl circle-btn-green" type="button" aria-label="Stop Alarm">
+          <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg>
+        </button>
+        <button id="snoozeBtn" class="snooze-pill-btn" type="button">Snooze 10m</button>
+        <div id="swipeDismissHint" class="swipe-dismiss-hint">▲ Swipe up to dismiss</div>
+      </div>
     </div>
   </div>
 
