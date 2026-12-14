@@ -1,6 +1,6 @@
 // WakeAI — ElevenLabs, OpenAI (ChatGPT) TTS, Gemini 3.8 Flash TTS, YouTube Music + Ducking, AI Rephrase, Weather, Tasks & Gym
 
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.1.1';
 const hasWebSpeech = typeof window !== 'undefined' && 'speechSynthesis' in window && Boolean(window.speechSynthesis);
 function getNativeTTS() {
   return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.TextToSpeech
@@ -2037,6 +2037,9 @@ function renderAlarmRowHTML(alarm) {
           <input type="checkbox" class="alarm-toggle-input" data-alarm-id="${alarm.id}" ${alarm.enabled ? 'checked' : ''} />
           <span class="neu-slider"></span>
         </label>
+        <button class="circle-btn sm" type="button" aria-label="Alarm Options">
+          <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg>
+        </button>
       </div>
     </div>
   `;
@@ -2495,4 +2498,36 @@ document.getElementById('permBatteryRow')?.addEventListener('click', async () =>
   if (document.getElementById('sleepVolVal')) document.getElementById('sleepVolVal').textContent = `${sleepConfig.volume || 55}%`;
   updateSleepDurationUI();
   renderAllAlarmsUI();
+
+  // First-open Welcome Landing Screen
+  const landingEl = document.getElementById('landingOverlay');
+  const getStartedBtn = document.getElementById('landingGetStartedBtn');
+  const replayIntroBtn = document.getElementById('settingsReplayIntroBtn');
+
+  function showLandingScreen() {
+    if (!landingEl) return;
+    landingEl.classList.remove('hidden', 'exiting');
+  }
+
+  function dismissLandingScreen() {
+    if (!landingEl) return;
+    localStorage.setItem('vianwake_onboarded_v1', '1');
+    landingEl.classList.add('exiting');
+    setTimeout(() => {
+      landingEl.classList.add('hidden');
+      landingEl.classList.remove('exiting');
+    }, 340);
+  }
+
+  if (landingEl && localStorage.getItem('vianwake_onboarded_v1') !== '1') {
+    showLandingScreen();
+  }
+
+  if (getStartedBtn) {
+    getStartedBtn.addEventListener('click', dismissLandingScreen);
+  }
+
+  if (replayIntroBtn) {
+    replayIntroBtn.addEventListener('click', showLandingScreen);
+  }
 })();

@@ -24,36 +24,49 @@
           <svg viewBox="0 0 24 24"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="15" y2="12"/><line x1="4" y1="17" x2="18" y2="17"/></svg>
         </button>
         <div class="vian-wordmark">
-          <span class="vian-wordmark-dot"></span>
-          <span>VIANWAKE</span>
+          <span class="vian-logo-medallion" aria-hidden="true">
+            <span class="vian-logo-medallion-inner">
+              <svg viewBox="0 0 64 64" fill="none">
+                <defs>
+                  <linearGradient id="vwGradTop" x1="12" y1="12" x2="52" y2="52" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#64ee9b"/>
+                    <stop offset="100%" stop-color="#2fa35e"/>
+                  </linearGradient>
+                </defs>
+                <circle cx="32" cy="32" r="25" stroke="url(#vwGradTop)" stroke-width="2.6" stroke-opacity="0.72" stroke-dasharray="116 26" stroke-linecap="round"/>
+                <path d="M18 22L32 45L46 22" stroke="url(#vwGradTop)" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="32" cy="18" r="3" fill="#64ee9b"/>
+              </svg>
+            </span>
+          </span>
+          <span>VIAN<span class="vian-wordmark-accent">WAKE</span></span>
         </div>
         <button id="homeSettingsBtn" class="circle-btn" type="button" title="Settings" aria-label="Settings">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.86 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
       </header>
 
-      <div class="neu-card">
+      <div class="plastic-surface">
         <div class="clock-ring-wrap">
           <div id="homeClockRing" class="clock-ring">
-            <div id="liveClock" class="clock-ring-time">07:00</div>
-            <div id="homeClockAmPm" class="clock-ring-ampm">AM</div>
-            <div id="homeDateLabel" class="clock-ring-sub">Mon, 14 Dec</div>
+            <div class="clock-ring-inner">
+              <div id="liveClock" class="clock-ring-time">07:00</div>
+              <div id="homeClockAmPm" class="clock-ring-ampm">AM</div>
+              <div id="homeDateLabel" class="clock-ring-sub">Mon, 14 Dec</div>
+            </div>
           </div>
         </div>
 
-        <h2 id="homeGreeting" class="home-greeting">Good Morning</h2>
-
-        <div class="home-next-row">
-          <div class="next-alarm-meta">
-            <span class="next-alarm-icon">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-            </span>
-            <div>
-              <div class="next-alarm-label">Next Alarm</div>
-              <div id="homeNextAlarmTime" class="next-alarm-value">No alarm set</div>
+        <div class="home-meta-header">
+          <div>
+            <h2 id="homeGreeting" class="home-greeting">Good Morning</h2>
+            <div class="home-next-inline">
+              <span>Next:</span>
+              <span id="homeNextAlarmTime" class="next-alarm-value">No alarm set</span>
+              <span id="homeNextCountdown" class="next-countdown">--</span>
             </div>
           </div>
-          <div id="homeNextCountdown" class="next-countdown muted">--</div>
+          <span id="weatherPill" class="muted" style="text-align:right; max-width:140px;">Weather: --</span>
         </div>
 
         <div class="home-controls-row">
@@ -82,13 +95,8 @@
             <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           </button>
         </div>
-      </div>
 
-      <div class="neu-card neu-card-compact">
-        <div class="row-gap" style="justify-content: space-between; margin-bottom: 6px;">
-          <span class="section-label" style="margin:0;">Scheduled Alarms</span>
-          <span id="weatherPill" class="muted">Weather: --</span>
-        </div>
+        <div class="plastic-groove"></div>
         <div id="homeAlarmList" class="alarm-list"></div>
       </div>
     </section>
@@ -124,20 +132,36 @@
           <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
         </button>
         <div class="vian-wordmark">
-          <span class="vian-wordmark-dot"></span>
-          <span>VIANWAKE</span>
+          <span class="vian-logo-medallion" aria-hidden="true">
+            <span class="vian-logo-medallion-inner">
+              <svg viewBox="0 0 64 64" fill="none">
+                <defs>
+                  <linearGradient id="vwGradTop" x1="12" y1="12" x2="52" y2="52" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#64ee9b"/>
+                    <stop offset="100%" stop-color="#2fa35e"/>
+                  </linearGradient>
+                </defs>
+                <circle cx="32" cy="32" r="25" stroke="url(#vwGradTop)" stroke-width="2.6" stroke-opacity="0.72" stroke-dasharray="116 26" stroke-linecap="round"/>
+                <path d="M18 22L32 45L46 22" stroke="url(#vwGradTop)" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="32" cy="18" r="3" fill="#64ee9b"/>
+              </svg>
+            </span>
+          </span>
+          <span>VIAN<span class="vian-wordmark-accent">WAKE</span></span>
         </div>
         <button id="detailEditBtn" class="circle-btn" type="button" aria-label="Edit Alarm">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
         </button>
       </header>
 
-      <div class="neu-card">
+      <div class="plastic-surface">
         <div class="clock-ring-wrap">
           <div id="detailClockRing" class="clock-ring">
-            <div id="detailTime" class="clock-ring-time">07:30</div>
-            <div id="detailAmPm" class="clock-ring-ampm">AM</div>
-            <div id="detailTitle" class="clock-ring-sub">Work Day</div>
+            <div class="clock-ring-inner">
+              <div id="detailTime" class="clock-ring-time">07:30</div>
+              <div id="detailAmPm" class="clock-ring-ampm">AM</div>
+              <div id="detailTitle" class="clock-ring-sub">Work Day</div>
+            </div>
           </div>
         </div>
 
@@ -388,9 +412,11 @@
       <div class="neu-card">
         <div class="clock-ring-wrap">
           <div id="sleepClockRing" class="clock-ring">
-            <div id="sleepDurationDisplay" class="clock-ring-time" style="font-size:2.7rem;">8:00</div>
-            <div class="clock-ring-ampm">HRS SLEEP</div>
-            <div id="sleepCountdownLabel" class="clock-ring-sub">Timer idle</div>
+            <div class="clock-ring-inner">
+              <div id="sleepDurationDisplay" class="clock-ring-time" style="font-size:2.7rem;">8:00</div>
+              <div class="clock-ring-ampm">HRS SLEEP</div>
+              <div id="sleepCountdownLabel" class="clock-ring-sub">Timer idle</div>
+            </div>
           </div>
         </div>
 
@@ -549,9 +575,16 @@
         <div class="setting-row">
           <div>
             <div class="setting-title">VIANWAKE</div>
-            <div class="setting-sub">Version <span id="appVersionBadge">v1.1.0</span></div>
+            <div class="setting-sub">Version <span id="appVersionBadge">v1.1.1</span></div>
           </div>
           <button id="checkUpdateBtn" class="btn-pill btn-pill-dark btn-pill-sm" type="button">Check Updates</button>
+        </div>
+        <div class="setting-row setting-row-clickable" id="settingsReplayIntroBtn">
+          <div>
+            <div class="setting-title">Welcome Screen</div>
+            <div class="setting-sub">Replay the VIANWAKE intro &amp; overview</div>
+          </div>
+          <span class="muted">View ›</span>
         </div>
         <div class="field-group" style="margin-top:10px; margin-bottom:0;">
           <label for="githubRepoInput">GitHub Release Repo</label>
@@ -805,6 +838,76 @@
     </nav>
   </div>
 
+  <!-- ==================== FIRST-OPEN WELCOME LANDING SCREEN ==================== -->
+  <div id="landingOverlay" class="landing-overlay hidden">
+    <div class="landing-inner">
+      <div class="landing-hero">
+        <div class="landing-medallion">
+          <div class="landing-medallion-inner">
+            <svg viewBox="0 0 96 96" fill="none" aria-label="VIANWAKE Emblem">
+              <defs>
+                <linearGradient id="vwHeroGrad" x1="16" y1="14" x2="80" y2="82" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#6ef2a3"/>
+                  <stop offset="55%" stop-color="#42C77A"/>
+                  <stop offset="100%" stop-color="#278e50"/>
+                </linearGradient>
+              </defs>
+              <!-- Minimalist clock ring + cardinal ticks -->
+              <circle cx="48" cy="48" r="39" stroke="url(#vwHeroGrad)" stroke-width="2.4" stroke-opacity="0.55" stroke-dasharray="198 46" stroke-linecap="round"/>
+              <line x1="48" y1="11" x2="48" y2="16" stroke="#6ef2a3" stroke-width="2.4" stroke-linecap="round"/>
+              <line x1="85" y1="48" x2="80" y2="48" stroke="#42C77A" stroke-width="2.2" stroke-opacity="0.6" stroke-linecap="round"/>
+              <line x1="11" y1="48" x2="16" y2="48" stroke="#42C77A" stroke-width="2.2" stroke-opacity="0.6" stroke-linecap="round"/>
+              <!-- Sunrise horizon arc -->
+              <path d="M24 64C30 57 38.5 53.5 48 53.5C57.5 53.5 66 57 72 64" stroke="url(#vwHeroGrad)" stroke-width="2.2" stroke-opacity="0.55" stroke-linecap="round"/>
+              <!-- Sculpted V sunrise mark -->
+              <path d="M27 30L48 67L69 30" stroke="url(#vwHeroGrad)" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <!-- Rising sun dot -->
+              <circle cx="48" cy="27" r="4.2" fill="#6ef2a3"/>
+            </svg>
+          </div>
+        </div>
+
+        <h1 class="landing-title">VIAN<span class="vian-wordmark-accent">WAKE</span></h1>
+        <p class="landing-tagline">Wake Smarter. Live Better.</p>
+      </div>
+
+      <div class="landing-features">
+        <div class="landing-feature-row">
+          <div class="landing-feature-icon">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3L2 6"/><path d="M22 6l-3-3"/></svg>
+          </div>
+          <div>
+            <div class="landing-feature-title">Exact Battery-Safe Alarms</div>
+            <div class="landing-feature-desc">Native Android scheduling that rings through Battery Saver &amp; Doze</div>
+          </div>
+        </div>
+        <div class="landing-feature-row">
+          <div class="landing-feature-icon">
+            <svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
+          </div>
+          <div>
+            <div class="landing-feature-title">AI Dual-Host Morning Show</div>
+            <div class="landing-feature-desc">Wake up to personalized voice briefings, weather, tasks &amp; motivation</div>
+          </div>
+        </div>
+        <div class="landing-feature-row">
+          <div class="landing-feature-icon">
+            <svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </div>
+          <div>
+            <div class="landing-feature-title">Soothing Sleep Soundscapes</div>
+            <div class="landing-feature-desc">Offline ambient audio with wind-down timer &amp; auto fade-out</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="landing-cta-wrap">
+        <button id="landingGetStartedBtn" class="btn-pill btn-pill-green landing-cta-btn" type="button">Get Started</button>
+        <span class="muted">v1.1.1 • Dark Matte Edition</span>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== ACTIVE ALARM OVERLAY ==================== -->
   <div id="alarmOverlay" class="alarm-overlay hidden">
     <div id="overlayMediaBg" class="overlay-media-bg hidden">
@@ -821,9 +924,11 @@
 
       <div class="clock-ring-wrap">
         <div class="clock-ring pulsing" style="--ring-glow-intensity: 1;">
-          <div id="overlayTime" class="clock-ring-time">07:30</div>
-          <div id="overlayAmPm" class="clock-ring-ampm">AM</div>
-          <div id="overlayAlarmTitle" class="clock-ring-sub">Work Day</div>
+          <div class="clock-ring-inner">
+            <div id="overlayTime" class="clock-ring-time">07:30</div>
+            <div id="overlayAmPm" class="clock-ring-ampm">AM</div>
+            <div id="overlayAlarmTitle" class="clock-ring-sub">Work Day</div>
+          </div>
         </div>
       </div>
 
