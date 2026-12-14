@@ -1,6 +1,6 @@
 // WakeAI — ElevenLabs, OpenAI (ChatGPT) TTS, Gemini 3.8 Flash TTS, YouTube Music + Ducking, AI Rephrase, Weather, Tasks & Gym
 
-const APP_VERSION = '1.1.3';
+const APP_VERSION = '1.1.4';
 const hasWebSpeech = typeof window !== 'undefined' && 'speechSynthesis' in window && Boolean(window.speechSynthesis);
 function getNativeTTS() {
   return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.TextToSpeech
@@ -654,9 +654,9 @@ function syncLabels() {
   const eng = voiceEngineEl.value;
   elevenlabsSettingsEl.classList.toggle('hidden', eng !== 'elevenlabs');
   openaiSettingsEl.classList.toggle('hidden', eng !== 'openai');
-  geminiVoiceSettingsEl.classList.toggle('hidden', eng !== 'gemini');
+  geminiVoiceSettingsEl.classList.toggle('hidden', eng !== 'gemini' && eng !== 'gemini_live');
   browserVoiceSettingsEl.classList.toggle('hidden', eng !== 'browser');
-  geminiHost2RowEl.classList.toggle('hidden', !dualHostModeEl.checked);
+  geminiHost2RowEl.classList.toggle('hidden', !dualHostModeEl.checked || eng === 'gemini_live');
 }
 syncLabels();
 
@@ -1850,19 +1850,38 @@ async function triggerAlarm(alarmObj = null) {
   startMusic(targetAlarm.sound || 'sunrise', targetAlarm.gradual !== false);
 
   if (targetAlarm.briefing !== false) {
-    const turns = await generateDynamicTurns();
-    renderTranscriptTurns(turns, -1);
-
-    const delayMs = parseInt(voiceDelayEl.value, 10) * 1000;
-    setTimeout(() => {
-      if (!alarmRinging) return;
-      setMusicDuck(true);
-      playDialogueTurns(turns, () => {
+    if (voiceEngineEl.value === 'gemini_live' && geminiApiKeyEl.value.trim()) {
+      const delayMs = parseInt(voiceDelayEl.value, 10) * 1000;
+      setTimeout(() => {
         if (!alarmRinging) return;
-        overlayStatusEl.textContent = 'Music resumed — tap Stop when ready';
-        setMusicDuck(false);
-      });
-    }, delayMs);
+        setMusicDuck(true);
+        startGeminiLiveWakeUp(targetAlarm).catch(async (err) => {
+          console.warn('Gemini Live failed, falling back to TTS briefing:', err);
+          if (!alarmRinging) return;
+          const turns = await generateDynamicTurns();
+          renderTranscriptTurns(turns, -1);
+          playDialogueTurns(turns, () => {
+            if (!alarmRinging) return;
+            overlayStatusEl.textContent = 'Music resumed — tap Stop when ready';
+            setMusicDuck(false);
+          });
+        });
+      }, delayMs);
+    } else {
+      const turns = await generateDynamicTurns();
+      renderTranscriptTurns(turns, -1);
+
+      const delayMs = parseInt(voiceDelayEl.value, 10) * 1000;
+      setTimeout(() => {
+        if (!alarmRinging) return;
+        setMusicDuck(true);
+        playDialogueTurns(turns, () => {
+          if (!alarmRinging) return;
+          overlayStatusEl.textContent = 'Music resumed — tap Stop when ready';
+          setMusicDuck(false);
+        });
+      }, delayMs);
+    }
   } else {
     if (overlayTranscriptEl) overlayTranscriptEl.innerHTML = '';
   }
@@ -1872,6 +1891,7 @@ function stopAlarm() {
   alarmRinging = false;
   playbackCancelled = true;
   activeMathAnswer = null;
+  stopGeminiLive();
   safeCancelSpeech();
   const nativeAlarm = getNativeAlarm();
   if (nativeAlarm) {
@@ -2671,3 +2691,246 @@ document.getElementById('permBatteryRow')?.addEventListener('click', async () =>
     window.open(`https://github.com/${repo}/issues/new?title=VIANWAKE+v${APP_VERSION}+Feedback`, '_blank');
   });
 })();
+
+// ==================== GEMINI LIVE TWO-WAY VOICE WAKE-UP ====================
+let geminiLiveWs = null;
+let geminiLiveStream = null;
+let geminiLiveMicCtx = null;
+let geminiLiveProcessor = null;
+let geminiLiveMuted = false;
+let geminiLiveNextPlayTime = 0;
+
+function base64FromInt16(int16) {
+  const bytes = new Uint8Array(int16.buffer);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+function playPcm24kBase64(b64) {
+  unlockSpeechAudio();
+  if (!speechCtx) return;
+  const bin = atob(b64);
+  const len = bin.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+  const int16 = new Int16Array(bytes.buffer);
+  const float32 = new Float32Array(int16.length);
+  for (let i = 0; i < int16.length; i++) float32[i] = int16[i] / 32768;
+
+  const buf = speechCtx.createBuffer(1, float32.length, 24000);
+  buf.getChannelData(0).set(float32);
+  const src = speechCtx.createBufferSource();
+  src.buffer = buf;
+
+  const boostGain = speechCtx.createGain();
+  const boostRatio = voiceBoostEl ? parseInt(voiceBoostEl.value, 10) / 100 : 1.5;
+  boostGain.gain.value = Math.max(1.0, Math.min(3.0, boostRatio));
+  src.connect(boostGain);
+  boostGain.connect(speechCtx.destination);
+
+  const now = speechCtx.currentTime;
+  if (geminiLiveNextPlayTime < now) geminiLiveNextPlayTime = now;
+  src.start(geminiLiveNextPlayTime);
+  geminiLiveNextPlayTime += buf.duration;
+}
+
+function stopGeminiLive() {
+  const row = document.getElementById('liveMicRow');
+  if (row) row.classList.add('hidden');
+  if (geminiLiveProcessor) {
+    try { geminiLiveProcessor.disconnect(); } catch (_) {}
+    geminiLiveProcessor = null;
+  }
+  if (geminiLiveMicCtx) {
+    try { geminiLiveMicCtx.close(); } catch (_) {}
+    geminiLiveMicCtx = null;
+  }
+  if (geminiLiveStream) {
+    try { geminiLiveStream.getTracks().forEach(t => t.stop()); } catch (_) {}
+    geminiLiveStream = null;
+  }
+  if (geminiLiveWs) {
+    try { geminiLiveWs.close(); } catch (_) {}
+    geminiLiveWs = null;
+  }
+  geminiLiveMuted = false;
+  geminiLiveNextPlayTime = 0;
+}
+
+document.getElementById('liveMicToggleBtn')?.addEventListener('click', () => {
+  geminiLiveMuted = !geminiLiveMuted;
+  const pill = document.getElementById('liveMicPill');
+  if (pill) pill.textContent = geminiLiveMuted ? '🔇 Mic Muted' : '🎙️ Gemini Live Listening';
+});
+
+async function startGeminiLiveWakeUp(alarmObj) {
+  stopGeminiLive();
+  const apiKey = geminiApiKeyEl.value.trim();
+  if (!apiKey) throw new Error('Gemini API key missing');
+
+  const nativeAlarm = getNativeAlarm();
+  if (nativeAlarm && typeof nativeAlarm.requestMicPermission === 'function') {
+    await nativeAlarm.requestMicPermission().catch(() => {});
+  }
+
+  geminiLiveStream = await navigator.mediaDevices.getUserMedia({
+    audio: { sampleRate: 16000, channelCount: 1, echoCancellation: true, noiseSuppression: true }
+  });
+
+  const liveRow = document.getElementById('liveMicRow');
+  const livePill = document.getElementById('liveMicPill');
+  if (liveRow) liveRow.classList.remove('hidden');
+  if (livePill) livePill.textContent = '🎙️ Connecting Gemini Live...';
+
+  const now = new Date();
+  const timeStr = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: !use24Hour });
+  const dateStr = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  const weatherSummary = (weatherDetailsEl && weatherDetailsEl.textContent) || 'Not loaded';
+  const tasksSummary = googleTasks.length ? googleTasks.map(t => t.text).join('; ') : 'None';
+  const schedSummary = scheduleItems.length ? scheduleItems.map(s => `${s.time} ${s.title}`).join('; ') : 'None';
+
+  const sysPrompt = `You are VIANWAKE, a warm, upbeat British morning AI companion waking up the user (${alarmObj.title || 'Morning Alarm'}).
+Current time: ${timeStr}, ${dateStr}.
+Weather: ${weatherSummary}.
+Tasks: ${tasksSummary}.
+Schedule: ${schedSummary}.
+Gym focus: ${gymFocusEl ? gymFocusEl.value : 'General'}.
+Notes: ${extraContextEl ? extraContextEl.value : ''}.
+Greet them naturally, keep responses concise and conversational, and if they say they are awake or ask to stop/dismiss the alarm, call stop_alarm. If they ask to snooze, call snooze_alarm.`;
+
+  const wsUrl = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`;
+
+  await new Promise((resolve, reject) => {
+    const ws = new WebSocket(wsUrl);
+    geminiLiveWs = ws;
+    let settled = false;
+
+    ws.onopen = () => {
+      ws.send(JSON.stringify({
+        setup: {
+          model: 'models/gemini-2.0-flash-live-001',
+          generationConfig: {
+            responseModalities: ['AUDIO'],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: {
+                  voiceName: (geminiVoice1El && geminiVoice1El.value) || 'Aoede'
+                }
+              }
+            }
+          },
+          systemInstruction: { parts: [{ text: sysPrompt }] },
+          tools: [{
+            functionDeclarations: [
+              {
+                name: 'stop_alarm',
+                description: 'Stop and dismiss the ringing alarm when the user says they are awake or asks to stop/dismiss.'
+              },
+              {
+                name: 'snooze_alarm',
+                description: 'Snooze the alarm for a number of minutes when the user asks to snooze.',
+                parameters: {
+                  type: 'OBJECT',
+                  properties: { minutes: { type: 'INTEGER', description: 'Minutes to snooze' } }
+                }
+              }
+            ]
+          }]
+        }
+      }));
+    };
+
+    ws.onmessage = async (event) => {
+      try {
+        const text = typeof event.data === 'string' ? event.data : await event.data.text();
+        const msg = JSON.parse(text);
+
+        if (msg.setupComplete && !settled) {
+          settled = true;
+          if (livePill) livePill.textContent = '🎙️ Gemini Live Listening';
+          overlayStatusEl.textContent = 'Gemini Live connected — speak anytime';
+
+          // Kick off initial greeting
+          ws.send(JSON.stringify({
+            clientContent: {
+              turns: [{ role: 'user', parts: [{ text: 'Good morning, wake me up!' }] }],
+              turnComplete: true
+            }
+          }));
+
+          // Start 16kHz mic streaming
+          geminiLiveMicCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+          const micSource = geminiLiveMicCtx.createMediaStreamSource(geminiLiveStream);
+          geminiLiveProcessor = geminiLiveMicCtx.createScriptProcessor(4096, 1, 1);
+          geminiLiveProcessor.onaudioprocess = (e) => {
+            if (!geminiLiveWs || geminiLiveWs.readyState !== WebSocket.OPEN || geminiLiveMuted || !alarmRinging) return;
+            const input = e.inputBuffer.getChannelData(0);
+            const pcm16 = new Int16Array(input.length);
+            for (let i = 0; i < input.length; i++) {
+              const s = Math.max(-1, Math.min(1, input[i]));
+              pcm16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+            }
+            geminiLiveWs.send(JSON.stringify({
+              realtimeInput: {
+                mediaChunks: [{ mimeType: 'audio/pcm;rate=16000', data: base64FromInt16(pcm16) }]
+              }
+            }));
+          };
+          micSource.connect(geminiLiveProcessor);
+          geminiLiveProcessor.connect(geminiLiveMicCtx.destination);
+          resolve();
+        }
+
+        if (msg.serverContent && msg.serverContent.modelTurn && Array.isArray(msg.serverContent.modelTurn.parts)) {
+          for (const part of msg.serverContent.modelTurn.parts) {
+            if (part.inlineData && part.inlineData.data) {
+              playPcm24kBase64(part.inlineData.data);
+            }
+            if (part.text && overlayTranscriptEl) {
+              const div = document.createElement('div');
+              div.className = 'turn-bubble speaking';
+              div.innerHTML = `<div class="turn-speaker">Gemini Live</div><div>${part.text}</div>`;
+              overlayTranscriptEl.appendChild(div);
+              overlayTranscriptEl.scrollTop = overlayTranscriptEl.scrollHeight;
+            }
+          }
+        }
+
+        if (msg.toolCall && Array.isArray(msg.toolCall.functionCalls)) {
+          const responses = [];
+          for (const fc of msg.toolCall.functionCalls) {
+            if (fc.name === 'stop_alarm') {
+              responses.push({ id: fc.id, name: fc.name, response: { result: 'Alarm stopped' } });
+              setTimeout(() => attemptDismissAlarm(), 600);
+            } else if (fc.name === 'snooze_alarm') {
+              responses.push({ id: fc.id, name: fc.name, response: { result: 'Alarm snoozed' } });
+              setTimeout(() => snoozeBtn && snoozeBtn.click(), 600);
+            }
+          }
+          if (responses.length && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
+          }
+        }
+      } catch (err) {
+        console.warn('Gemini Live message parse error', err);
+      }
+    };
+
+    ws.onerror = (err) => {
+      if (!settled) {
+        settled = true;
+        stopGeminiLive();
+        reject(new Error('Gemini Live connection failed'));
+      }
+    };
+
+    ws.onclose = () => {
+      if (!settled) {
+        settled = true;
+        stopGeminiLive();
+        reject(new Error('Gemini Live closed before setup'));
+      }
+    };
+  });
+}

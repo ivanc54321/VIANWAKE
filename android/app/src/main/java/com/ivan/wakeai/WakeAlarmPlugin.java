@@ -31,6 +31,7 @@ import org.json.JSONObject;
 @CapacitorPlugin(name = "WakeAlarm")
 public class WakeAlarmPlugin extends Plugin {
     private static final int REQ_POST_NOTIFICATIONS = 4201;
+    private static final int REQ_RECORD_AUDIO = 4202;
     private static WakeAlarmPlugin activeInstance;
 
     @Override
@@ -271,6 +272,26 @@ public class WakeAlarmPlugin extends Plugin {
 
         JSObject ret = new JSObject();
         ret.put("canScheduleExact", canExact);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void requestMicPermission(PluginCall call) {
+        Activity activity = getActivity();
+        boolean granted = true;
+        if (activity != null) {
+            granted = ContextCompat.checkSelfPermission(activity, Manifest.permission.RECORD_AUDIO)
+                == PackageManager.PERMISSION_GRANTED;
+            if (!granted) {
+                ActivityCompat.requestPermissions(
+                    activity,
+                    new String[]{ Manifest.permission.RECORD_AUDIO },
+                    REQ_RECORD_AUDIO
+                );
+            }
+        }
+        JSObject ret = new JSObject();
+        ret.put("granted", granted);
         call.resolve(ret);
     }
 }

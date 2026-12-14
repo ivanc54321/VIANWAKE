@@ -611,7 +611,7 @@
         <div class="setting-row">
           <div>
             <div class="setting-title">VIANWAKE</div>
-            <div class="setting-sub">Version <span id="appVersionBadge">v1.1.3</span></div>
+            <div class="setting-sub">Version <span id="appVersionBadge">v1.1.4</span></div>
           </div>
           <button id="checkUpdateBtn" class="btn-pill btn-pill-dark btn-pill-sm" type="button">Check Updates</button>
         </div>
@@ -688,6 +688,7 @@
         <div class="field-group">
           <label for="voiceEngine">Voice Engine</label>
           <select id="voiceEngine">
+            <option value="gemini_live">Gemini Live (Two-Way Voice Conversation)</option>
             <option value="gemini" selected>Gemini 3.8 Flash TTS (Natural AI Voices)</option>
             <option value="elevenlabs">ElevenLabs (Ultra-Realistic Voices)</option>
             <option value="openai">OpenAI / ChatGPT TTS (gpt-4o-mini-tts)</option>
@@ -991,7 +992,7 @@
 
       <div class="landing-cta-wrap">
         <button id="landingGetStartedBtn" class="btn-pill btn-pill-green landing-cta-btn" type="button">Get Started</button>
-        <span class="muted">v1.1.3 • Dark Matte Edition</span>
+        <span class="muted">v1.1.4 • Dark Matte Edition</span>
       </div>
     </div>
   </div>
@@ -1090,6 +1091,13 @@
       </div>
 
       <p id="overlayStatus" class="muted" style="text-align:center; margin:0;">Playing wake-up sound...</p>
+
+      <div id="liveMicRow" class="row-gap hidden" style="justify-content:center;">
+        <span id="liveMicPill" class="chip-check" style="color:var(--accent);">🎙️ Gemini Live Listening</span>
+        <button id="liveMicToggleBtn" class="circle-btn sm" type="button" aria-label="Toggle Microphone">
+          <svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
+        </button>
+      </div>
 
       <div id="overlayTranscript" class="overlay-transcript"></div>
 
