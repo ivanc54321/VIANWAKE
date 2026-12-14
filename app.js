@@ -1,6 +1,6 @@
 // WakeAI — ElevenLabs, OpenAI (ChatGPT) TTS, Gemini 3.8 Flash TTS, YouTube Music + Ducking, AI Rephrase, Weather, Tasks & Gym
 
-const APP_VERSION = '1.1.1';
+const APP_VERSION = '1.1.2';
 const hasWebSpeech = typeof window !== 'undefined' && 'speechSynthesis' in window && Boolean(window.speechSynthesis);
 function getNativeTTS() {
   return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.TextToSpeech
@@ -222,6 +222,17 @@ let sleepConfig = {
   volume: 55,
   reminder: true
 };
+let sleepStats = {
+  streakDays: 0,
+  totalWakes: 0,
+  totalSnoozes: 0,
+  lastWakeDate: null
+};
+let proState = {
+  isPro: false,
+  plan: 'yearly',
+  trialStartedAt: null
+};
 let currentRingingAlarm = null;
 let activeMathAnswer = null;
 let selectedDetailAlarmId = null;
@@ -383,6 +394,8 @@ function saveSettings(snapshotNote = false) {
     alarms,
     use24Hour,
     sleepConfig,
+    sleepStats,
+    proState,
     musicSource: musicSourceEl.value,
     youtubeUrl: youtubeUrlEl.value,
     showVideoVisual: showVideoVisualEl ? showVideoVisualEl.checked : true,
@@ -464,6 +477,12 @@ function loadSettings() {
 
     if (s.sleepConfig && typeof s.sleepConfig === 'object') {
       sleepConfig = { ...sleepConfig, ...s.sleepConfig };
+    }
+    if (s.sleepStats && typeof s.sleepStats === 'object') {
+      sleepStats = { ...sleepStats, ...s.sleepStats };
+    }
+    if (s.proState && typeof s.proState === 'object') {
+      proState = { ...proState, ...s.proState };
     }
 
     if (s.musicSource) musicSourceEl.value = s.musicSource;
@@ -1885,6 +1904,16 @@ function attemptDismissAlarm() {
       return;
     }
   }
+  // Record wake-up streak & stats
+  const todayStr = new Date().toISOString().slice(0, 10);
+  sleepStats.totalWakes = (sleepStats.totalWakes || 0) + 1;
+  if (sleepStats.lastWakeDate !== todayStr) {
+    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    sleepStats.streakDays = sleepStats.lastWakeDate === yesterday ? (sleepStats.streakDays || 0) + 1 : 1;
+    sleepStats.lastWakeDate = todayStr;
+  }
+  saveSettings();
+  if (typeof renderSleepInsights === 'function') renderSleepInsights();
   stopAlarm();
 }
 
@@ -1900,6 +1929,7 @@ if (snoozeBtn) {
   snoozeBtn.addEventListener('click', () => {
     const mins = (currentRingingAlarm && currentRingingAlarm.snoozeMins) || parseInt(snoozeMinsEl.value, 10) || 10;
     const baseAlarm = currentRingingAlarm || alarms[0];
+    sleepStats.totalSnoozes = (sleepStats.totalSnoozes || 0) + 1;
     stopAlarm();
     const snoozeDate = new Date(Date.now() + mins * 60000);
     const hh = String(snoozeDate.getHours()).padStart(2, '0');
@@ -2530,4 +2560,114 @@ document.getElementById('permBatteryRow')?.addEventListener('click', async () =>
   if (replayIntroBtn) {
     replayIntroBtn.addEventListener('click', showLandingScreen);
   }
+
+  // Sleep & Wake Insights
+  window.renderSleepInsights = function renderSleepInsights() {
+    const streakEl = document.getElementById('insightStreakVal');
+    const onTimeEl = document.getElementById('insightOnTimeVal');
+    const wakesEl = document.getElementById('insightWakesVal');
+    const snoozesEl = document.getElementById('insightSnoozesVal');
+    const wakes = sleepStats.totalWakes || 0;
+    const snoozes = sleepStats.totalSnoozes || 0;
+    const rate = wakes + snoozes > 0 ? Math.round((wakes / (wakes + snoozes)) * 100) : 100;
+    if (streakEl) streakEl.textContent = String(sleepStats.streakDays || 0);
+    if (onTimeEl) onTimeEl.textContent = `${rate}%`;
+    if (wakesEl) wakesEl.textContent = String(wakes);
+    if (snoozesEl) snoozesEl.textContent = String(snoozes);
+  };
+  renderSleepInsights();
+
+  // VIANWAKE Pro Paywall & Legal Modals
+  const proModal = document.getElementById('proPaywallModal');
+  const proBannerCard = document.getElementById('proBannerCard');
+  const closeProModalBtn = document.getElementById('closeProModalBtn');
+  const activateProTrialBtn = document.getElementById('activateProTrialBtn');
+  const legalModal = document.getElementById('legalModal');
+  const legalModalTitle = document.getElementById('legalModalTitle');
+  const legalModalBody = document.getElementById('legalModalBody');
+
+  function updateProUI() {
+    const badge = document.getElementById('proStatusBadge');
+    const action = document.getElementById('proBannerAction');
+    const sub = document.getElementById('proBannerSub');
+    if (proState.isPro) {
+      if (badge) badge.textContent = 'ACTIVE';
+      if (action) action.textContent = `${proState.plan === 'yearly' ? 'Yearly' : 'Monthly'} Plan ✓`;
+      if (sub) sub.textContent = 'VIANWAKE Pro is active. All soundscapes, AI voices, and wake insights unlocked.';
+    } else {
+      if (badge) badge.textContent = 'PRO';
+      if (action) action.textContent = '7-Day Free Trial ›';
+      if (sub) sub.textContent = 'Unlock AI Dual-Host Cloud Voices, Full Sound Library, Math Dismissal & Wake Insights.';
+    }
+  }
+  updateProUI();
+
+  proBannerCard?.addEventListener('click', () => proModal?.classList.remove('hidden'));
+  closeProModalBtn?.addEventListener('click', () => proModal?.classList.add('hidden'));
+
+  document.querySelectorAll('#proPaywallModal .plan-card').forEach(card => {
+    card.addEventListener('click', () => {
+      proState.plan = card.dataset.plan || 'yearly';
+      document.querySelectorAll('#proPaywallModal .plan-card').forEach(c => c.classList.toggle('active', c === card));
+    });
+  });
+
+  activateProTrialBtn?.addEventListener('click', () => {
+    proState.isPro = true;
+    proState.trialStartedAt = Date.now();
+    saveSettings();
+    updateProUI();
+    proModal?.classList.add('hidden');
+  });
+
+  function openLegalModal(type) {
+    if (!legalModal || !legalModalTitle || !legalModalBody) return;
+    if (type === 'terms') {
+      legalModalTitle.textContent = 'Terms of Service';
+      legalModalBody.innerHTML = `
+        <h4>1. Acceptance of Terms</h4>
+        <p>By using VIANWAKE, you agree to these Terms of Service. VIANWAKE is provided for personal alarm, sleep timer, and morning briefing use.</p>
+        <h4>2. Subscriptions &amp; Free Trial</h4>
+        <p>VIANWAKE Pro offers a 7-day free trial followed by monthly ($4.99/mo) or yearly ($29.99/yr) billing through your app store account. Cancel anytime before renewal.</p>
+        <h4>3. Alarm Reliability</h4>
+        <p>VIANWAKE uses native Android exact alarm scheduling, but please ensure notification and battery-unrestricted permissions remain enabled on your device.</p>
+      `;
+    } else {
+      legalModalTitle.textContent = 'Privacy Policy';
+      legalModalBody.innerHTML = `
+        <h4>1. Local-First Data</h4>
+        <p>Your alarms, sleep timers, notes, tasks, schedule, and API keys are stored locally on your device. VIANWAKE does not sell your personal data.</p>
+        <h4>2. Optional Cloud Services</h4>
+        <p>When enabled, weather queries use your selected city/coordinates via Open-Meteo, and AI voice/script requests are sent directly to your chosen provider (Gemini, OpenAI, or ElevenLabs).</p>
+        <h4>3. Permissions</h4>
+        <p>Exact Alarm, Notification, and Wake Lock permissions are used solely to ensure your alarms ring reliably on time.</p>
+      `;
+    }
+    legalModal.classList.remove('hidden');
+  }
+
+  document.getElementById('settingsPrivacyBtn')?.addEventListener('click', () => openLegalModal('privacy'));
+  document.getElementById('settingsTermsBtn')?.addEventListener('click', () => openLegalModal('terms'));
+  document.getElementById('proModalTermsBtn')?.addEventListener('click', () => openLegalModal('terms'));
+  document.getElementById('closeLegalModalBtn')?.addEventListener('click', () => legalModal?.classList.add('hidden'));
+  document.getElementById('legalOkBtn')?.addEventListener('click', () => legalModal?.classList.add('hidden'));
+
+  function handleRestorePurchases() {
+    const sub = document.getElementById('restoreStatusSub');
+    if (proState.isPro) {
+      if (sub) sub.textContent = 'VIANWAKE Pro subscription restored ✓';
+    } else {
+      if (sub) sub.textContent = 'No active store purchase found on this device';
+    }
+  }
+  document.getElementById('settingsRestoreBtn')?.addEventListener('click', handleRestorePurchases);
+  document.getElementById('proModalRestoreBtn')?.addEventListener('click', () => {
+    handleRestorePurchases();
+    proModal?.classList.add('hidden');
+  });
+
+  document.getElementById('settingsSupportBtn')?.addEventListener('click', () => {
+    const repo = (githubRepoInputEl && githubRepoInputEl.value.trim()) || 'ivanc54321/VIANWAKE';
+    window.open(`https://github.com/${repo}/issues/new?title=VIANWAKE+v${APP_VERSION}+Feedback`, '_blank');
+  });
 })();

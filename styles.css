@@ -1426,3 +1426,207 @@ input[type="range"]::-webkit-slider-thumb {
   margin-bottom: 10px;
   color: var(--accent);
 }
+
+/* ==================== VIANWAKE BUSINESS & PRO UI ==================== */
+.pro-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(145deg, #56db8b, #2fa35e);
+  color: #0e1e14;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.pro-banner-card {
+  background: linear-gradient(145deg, #27352c 0%, #1d201e 100%);
+  border: 1px solid rgba(66, 199, 122, 0.32);
+  border-radius: 24px;
+  padding: 18px;
+  margin-bottom: 18px;
+  box-shadow: var(--plastic-bulge-sm), 0 0 22px rgba(66, 199, 122, 0.12);
+  cursor: pointer;
+}
+
+.pro-banner-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.pro-banner-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pro-banner-sub {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+/* Sleep & Wake Insights Grid */
+.insights-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.insight-box {
+  background: var(--recessed);
+  border-radius: 16px;
+  padding: 12px;
+  box-shadow: var(--plastic-recessed);
+  text-align: center;
+}
+
+.insight-val {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.insight-lbl {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  margin-top: 3px;
+}
+
+/* How It Works 3-Step Strip on Welcome Screen */
+.how-it-works-strip {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 22px;
+}
+
+.how-step-pill {
+  background: var(--recessed);
+  border-radius: 16px;
+  padding: 10px 8px;
+  box-shadow: var(--plastic-recessed);
+  text-align: center;
+}
+
+.how-step-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--plastic-dome);
+  box-shadow: var(--plastic-bulge-sm);
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 5px;
+}
+
+.how-step-text {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  line-height: 1.25;
+}
+
+/* Pro Paywall & Legal Modals */
+.vian-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 250;
+  background: rgba(12, 13, 15, 0.84);
+  backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.vian-modal-card {
+  width: 100%;
+  max-width: 420px;
+  max-height: 88vh;
+  overflow-y: auto;
+  background: linear-gradient(155deg, #2b2c2f 0%, #202124 100%);
+  border-radius: 26px;
+  padding: 22px 20px;
+  box-shadow: var(--plastic-bulge-lg);
+  position: relative;
+}
+
+.plan-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.plan-card {
+  background: var(--recessed);
+  border-radius: 18px;
+  padding: 14px 10px;
+  box-shadow: var(--plastic-recessed);
+  text-align: center;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.plan-card.active {
+  border-color: var(--accent);
+  box-shadow: var(--plastic-recessed), 0 0 14px rgba(66, 199, 122, 0.22);
+}
+
+.plan-name {
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-muted);
+}
+
+.plan-price {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--text);
+  margin: 4px 0 2px;
+}
+
+.plan-note {
+  font-size: 0.7rem;
+  color: var(--accent);
+}
+
+.legal-body {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  line-height: 1.55;
+  margin: 12px 0 18px;
+}
+
+.legal-body h4 {
+  color: var(--text);
+  margin: 12px 0 4px;
+  font-size: 0.88rem;
+}
+
+.vian-footer {
+  text-align: center;
+  padding: 6px 0 14px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}

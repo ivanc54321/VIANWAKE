@@ -480,6 +480,31 @@
           </label>
         </div>
       </div>
+
+      <div class="neu-card">
+        <div class="row-gap" style="justify-content: space-between;">
+          <div class="section-label" style="margin:0;">Sleep &amp; Wake Insights</div>
+          <span class="pro-badge">PRO</span>
+        </div>
+        <div class="insights-grid">
+          <div class="insight-box">
+            <div id="insightStreakVal" class="insight-val">0</div>
+            <div class="insight-lbl">Day Streak</div>
+          </div>
+          <div class="insight-box">
+            <div id="insightOnTimeVal" class="insight-val">100%</div>
+            <div class="insight-lbl">On-Time Rate</div>
+          </div>
+          <div class="insight-box">
+            <div id="insightWakesVal" class="insight-val">0</div>
+            <div class="insight-lbl">Total Wakes</div>
+          </div>
+          <div class="insight-box">
+            <div id="insightSnoozesVal" class="insight-val">0</div>
+            <div class="insight-lbl">Snoozes</div>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- ==================== 7. SETTINGS SCREEN ==================== -->
@@ -494,6 +519,17 @@
           <button id="saveSettingsBtn" class="btn-pill btn-pill-green btn-pill-sm" type="button">Save</button>
         </div>
       </header>
+
+      <div id="proBannerCard" class="pro-banner-card">
+        <div class="pro-banner-top">
+          <div class="pro-banner-title">
+            <span>VIANWAKE</span>
+            <span id="proStatusBadge" class="pro-badge">PRO</span>
+          </div>
+          <span id="proBannerAction" class="muted" style="color:var(--accent); font-weight:600;">7-Day Free Trial ›</span>
+        </div>
+        <div id="proBannerSub" class="pro-banner-sub">Unlock AI Dual-Host Cloud Voices, Full Sound Library, Math Dismissal &amp; Wake Insights.</div>
+      </div>
 
       <div class="neu-card">
         <div class="section-label">Clock &amp; Display</div>
@@ -575,7 +611,7 @@
         <div class="setting-row">
           <div>
             <div class="setting-title">VIANWAKE</div>
-            <div class="setting-sub">Version <span id="appVersionBadge">v1.1.1</span></div>
+            <div class="setting-sub">Version <span id="appVersionBadge">v1.1.2</span></div>
           </div>
           <button id="checkUpdateBtn" class="btn-pill btn-pill-dark btn-pill-sm" type="button">Check Updates</button>
         </div>
@@ -590,6 +626,43 @@
           <label for="githubRepoInput">GitHub Release Repo</label>
           <input type="text" id="githubRepoInput" value="ivanc54321/VIANWAKE" placeholder="owner/repo" />
         </div>
+      </div>
+
+      <div class="neu-card">
+        <div class="section-label">Support &amp; Legal</div>
+        <div class="setting-row setting-row-clickable" id="settingsSupportBtn">
+          <div>
+            <div class="setting-title">Contact Support</div>
+            <div class="setting-sub">Report a bug or request a feature</div>
+          </div>
+          <span class="muted">Open ›</span>
+        </div>
+        <div class="setting-row setting-row-clickable" id="settingsRestoreBtn">
+          <div>
+            <div class="setting-title">Restore Purchases</div>
+            <div id="restoreStatusSub" class="setting-sub">Sync your VIANWAKE Pro subscription</div>
+          </div>
+          <span class="muted">Restore ›</span>
+        </div>
+        <div class="setting-row setting-row-clickable" id="settingsPrivacyBtn">
+          <div>
+            <div class="setting-title">Privacy Policy</div>
+            <div class="setting-sub">How VIANWAKE handles your data</div>
+          </div>
+          <span class="muted">Read ›</span>
+        </div>
+        <div class="setting-row setting-row-clickable" id="settingsTermsBtn">
+          <div>
+            <div class="setting-title">Terms of Service</div>
+            <div class="setting-sub">Usage terms &amp; subscription details</div>
+          </div>
+          <span class="muted">Read ›</span>
+        </div>
+      </div>
+
+      <div class="vian-footer">
+        <div><strong>VIANWAKE</strong> • Wake Smarter. Live Better.</div>
+        <div>© 2026 VIANWAKE. All rights reserved.</div>
       </div>
     </section>
 
@@ -901,10 +974,94 @@
         </div>
       </div>
 
+      <div class="how-it-works-strip">
+        <div class="how-step-pill">
+          <div class="how-step-num">1</div>
+          <div class="how-step-text">Set Alarm &amp; Sound</div>
+        </div>
+        <div class="how-step-pill">
+          <div class="how-step-num">2</div>
+          <div class="how-step-text">Personalize AI Show</div>
+        </div>
+        <div class="how-step-pill">
+          <div class="how-step-num">3</div>
+          <div class="how-step-text">Wake Smarter</div>
+        </div>
+      </div>
+
       <div class="landing-cta-wrap">
         <button id="landingGetStartedBtn" class="btn-pill btn-pill-green landing-cta-btn" type="button">Get Started</button>
-        <span class="muted">v1.1.1 • Dark Matte Edition</span>
+        <span class="muted">v1.1.2 • Dark Matte Edition</span>
       </div>
+    </div>
+  </div>
+
+  <!-- ==================== VIANWAKE PRO PAYWALL MODAL ==================== -->
+  <div id="proPaywallModal" class="vian-modal hidden">
+    <div class="vian-modal-card">
+      <div class="row-gap" style="justify-content: space-between; margin-bottom: 12px;">
+        <div class="vian-wordmark">
+          <span>VIAN<span class="vian-wordmark-accent">WAKE</span></span>
+          <span class="pro-badge">PRO</span>
+        </div>
+        <button id="closeProModalBtn" class="circle-btn sm" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <h2 style="margin:0 0 6px; font-size:1.25rem;">Upgrade Your Mornings</h2>
+      <p class="muted" style="margin:0 0 14px;">Start with a 7-day free trial. Cancel anytime.</p>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">AI Dual-Host Cloud Voices</div>
+          <div class="setting-sub">Natural morning hosts without manual API setup</div>
+        </div>
+        <span style="color:var(--accent);">✓</span>
+      </div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Full Sound Library &amp; YouTube</div>
+          <div class="setting-sub">8 offline soundscapes + video wake-ups</div>
+        </div>
+        <span style="color:var(--accent);">✓</span>
+      </div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Anti-Oversleep Challenges</div>
+          <div class="setting-sub">Math Challenge &amp; wake-up streak analytics</div>
+        </div>
+        <span style="color:var(--accent);">✓</span>
+      </div>
+
+      <div class="plan-options">
+        <div class="plan-card active" data-plan="yearly">
+          <div class="plan-name">Yearly</div>
+          <div class="plan-price">$29.99</div>
+          <div class="plan-note">Save 50% • $2.50/mo</div>
+        </div>
+        <div class="plan-card" data-plan="monthly">
+          <div class="plan-name">Monthly</div>
+          <div class="plan-price">$4.99</div>
+          <div class="plan-note">Flexible monthly</div>
+        </div>
+      </div>
+
+      <button id="activateProTrialBtn" class="btn-pill btn-pill-green" type="button">Start 7-Day Free Trial</button>
+      <div class="row-gap" style="justify-content:center; margin-top:12px; gap:16px;">
+        <button id="proModalRestoreBtn" class="btn-pill btn-pill-dark btn-pill-sm" type="button">Restore Purchases</button>
+        <button id="proModalTermsBtn" class="btn-pill btn-pill-dark btn-pill-sm" type="button">Terms</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== LEGAL / PRIVACY MODAL ==================== -->
+  <div id="legalModal" class="vian-modal hidden">
+    <div class="vian-modal-card">
+      <div class="row-gap" style="justify-content: space-between; margin-bottom: 8px;">
+        <h3 id="legalModalTitle" style="margin:0; font-size:1.1rem;">Privacy Policy</h3>
+        <button id="closeLegalModalBtn" class="circle-btn sm" type="button" aria-label="Close">✕</button>
+      </div>
+      <div id="legalModalBody" class="legal-body"></div>
+      <button id="legalOkBtn" class="btn-pill btn-pill-green" type="button">Done</button>
     </div>
   </div>
 
