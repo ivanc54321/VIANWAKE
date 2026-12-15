@@ -1,6 +1,6 @@
 // WakeAI — ElevenLabs, OpenAI (ChatGPT) TTS, Gemini 3.8 Flash TTS, YouTube Music + Ducking, AI Rephrase, Weather, Tasks & Gym
 
-const APP_VERSION = '1.1.5';
+const APP_VERSION = '1.1.9';
 const hasWebSpeech = typeof window !== 'undefined' && 'speechSynthesis' in window && Boolean(window.speechSynthesis);
 function getNativeTTS() {
   return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.TextToSpeech
@@ -133,6 +133,26 @@ const geminiStyle2El = document.getElementById('geminiStyle2');
 const geminiHost2RowEl = document.getElementById('geminiHost2Row');
 
 const browserVoiceSettingsEl = document.getElementById('browserVoiceSettings');
+const museRecordingSettingsEl = document.getElementById('museRecordingSettings');
+const museRecordingEnabledEl = document.getElementById('museRecordingEnabled');
+const museRecordingUrlEl = document.getElementById('museRecordingUrl');
+const DEFAULT_MUSE_RECORDING_URL = 'https://raw.githubusercontent.com/ivanc54321/VIANWAKE/main/morning/today.enc';
+function isMuseRecordingMode() {
+  return Boolean(museRecordingEnabledEl && museRecordingEnabledEl.checked)
+    && (!voiceEngineEl || voiceEngineEl.value === 'muse_recording');
+}
+async function syncMorningRecordingConfig() {
+  const nativeAlarm = getNativeAlarm();
+  if (!nativeAlarm || typeof nativeAlarm.setMorningRecordingConfig !== 'function') return;
+  try {
+    await nativeAlarm.setMorningRecordingConfig({
+      enabled: isMuseRecordingMode(),
+      url: (museRecordingUrlEl && museRecordingUrlEl.value.trim()) || DEFAULT_MUSE_RECORDING_URL
+    });
+  } catch (err) {
+    console.warn('Could not sync morning recording config', err);
+  }
+}
 const voiceSelect1El = document.getElementById('voiceSelect1');
 const voiceSelect2El = document.getElementById('voiceSelect2');
 const previewVoiceBtn = document.getElementById('previewVoiceBtn');
@@ -198,10 +218,10 @@ let use24Hour = false;
 let alarms = [
   {
     id: 'alarm_1',
-    time: '07:30',
-    title: 'Work Day',
-    days: [1, 2, 3, 4, 5],
-    enabled: false,
+    time: '06:00',
+    title: 'Morning Rundown',
+    days: [0, 1, 2, 3, 4, 5, 6],
+    enabled: true,
     sound: 'sunrise',
     vibrate: true,
     snoozeMins: 10,
@@ -424,6 +444,8 @@ function saveSettings(snapshotNote = false) {
     showMood: showMoodEl ? showMoodEl.value : 'warm, candid, matey British',
     briefingLength: briefingLengthEl ? briefingLengthEl.value : 'medium',
     voiceEngine: voiceEngineEl.value,
+    museRecordingEnabled: museRecordingEnabledEl ? museRecordingEnabledEl.checked : true,
+    museRecordingUrl: museRecordingUrlEl ? museRecordingUrlEl.value.trim() : DEFAULT_MUSE_RECORDING_URL,
     elevenApiKey: elevenApiKeyEl.value,
     elevenVoice1: elevenVoice1El.value,
     elevenVoice2: elevenVoice2El.value,
@@ -518,9 +540,12 @@ function loadSettings() {
     if (s.host2Name && host2NameInputEl) host2NameInputEl.value = s.host2Name;
     if (s.showMood && showMoodEl) showMoodEl.value = s.showMood;
     if (s.briefingLength && briefingLengthEl) briefingLengthEl.value = s.briefingLength;
-    if (rawV6 && s.voiceEngine) voiceEngineEl.value = s.voiceEngine;
-    else if (!s.elevenApiKey && !s.openaiApiKey) voiceEngineEl.value = 'gemini';
-    else if (s.voiceEngine) voiceEngineEl.value = s.voiceEngine;
+    if (typeof s.museRecordingEnabled === 'boolean' && museRecordingEnabledEl) {
+      museRecordingEnabledEl.checked = s.museRecordingEnabled;
+    }
+    if (s.museRecordingUrl && museRecordingUrlEl) museRecordingUrlEl.value = s.museRecordingUrl;
+    if (s.voiceEngine) voiceEngineEl.value = s.voiceEngine;
+    else voiceEngineEl.value = 'muse_recording';
     if (s.elevenApiKey) elevenApiKeyEl.value = s.elevenApiKey;
     if ((rawV6 || rawV5) && s.elevenVoice1) elevenVoice1El.value = s.elevenVoice1;
     if ((rawV6 || rawV5) && s.elevenVoice2) elevenVoice2El.value = s.elevenVoice2;
@@ -673,6 +698,7 @@ function syncLabels() {
   youtubePanelEl.classList.toggle('hidden', musicSourceEl.value !== 'youtube');
 
   const eng = voiceEngineEl.value;
+  if (museRecordingSettingsEl) museRecordingSettingsEl.classList.toggle('hidden', eng !== 'muse_recording');
   elevenlabsSettingsEl.classList.toggle('hidden', eng !== 'elevenlabs');
   openaiSettingsEl.classList.toggle('hidden', eng !== 'openai');
   geminiVoiceSettingsEl.classList.toggle('hidden', eng !== 'gemini' && eng !== 'gemini_live');
@@ -685,7 +711,7 @@ function syncLabels() {
 syncLabels();
 
 [
-  musicSourceEl, youtubeUrlEl, showVideoVisualEl, musicVolEl, duckVolEl, fadeDurationEl, voiceDelayEl, voiceBoostEl, snoozeMinsEl,
+  museRecordingEnabledEl, museRecordingUrlEl, musicSourceEl, youtubeUrlEl, showVideoVisualEl, musicVolEl, duckVolEl, fadeDurationEl, voiceDelayEl, voiceBoostEl, snoozeMinsEl,
   dualHostModeEl, aiScriptWriterEl, autoVaryScriptEl, aiChooseOpenerEl,
   userNameInputEl, host1NameInputEl, host2NameInputEl, showMoodEl, briefingLengthEl, voiceEngineEl,
   elevenApiKeyEl, elevenVoice1El, elevenVoice2El,
@@ -696,7 +722,7 @@ syncLabels();
   cityInputEl, tempUnitEl, voiceRateEl, voicePitchEl
 ].filter(Boolean).forEach(el => {
   el.addEventListener('input', () => { syncLabels(); setSaveState(false); });
-  el.addEventListener('change', () => { syncLabels(); saveSettings(); });
+  el.addEventListener('change', () => { syncLabels(); saveSettings(); syncMorningRecordingConfig(); });
 });
 
 if (saveSettingsBtn) {
@@ -1933,6 +1959,23 @@ function stopMusic() {
 }
 
 // --- Alarm Lifecycle ---
+let morningFallbackAudio = null;
+function playMorningFallbackWeb(statusText) {
+  try {
+    if (morningFallbackAudio) { morningFallbackAudio.pause(); }
+    morningFallbackAudio = new Audio('morning_fallback.mp3');
+    morningFallbackAudio.volume = 1;
+    const p = morningFallbackAudio.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(err => {
+        overlayStatusEl.textContent = 'Could not play recording: ' + (err && err.message ? err.message : err);
+      });
+    }
+    overlayStatusEl.textContent = statusText || 'Playing bundled Muse recording...';
+  } catch (err) {
+    overlayStatusEl.textContent = 'Could not play recording: ' + (err && err.message ? err.message : err);
+  }
+}
 async function triggerAlarm(alarmObj = null) {
   stopSoundPreview();
   stopSleepAudio();
@@ -1987,6 +2030,33 @@ async function triggerAlarm(alarmObj = null) {
     }
   }
 
+  if (isMuseRecordingMode()) {
+    // Muse daily recording mode: the native alarm receiver has already
+    // started autoplaying today's encrypted-then-decrypted recording
+    // (voice over music). No robotic TTS, no extra music layer.
+    // If this was a manual test trigger, start playback from here instead.
+    overlayStatusEl.textContent = 'Playing your Muse morning rundown at maximum alarm volume...';
+    if (overlayTranscriptEl) overlayTranscriptEl.innerHTML = '';
+    const nativeAlarm = getNativeAlarm();
+    const nativeAlreadyFired = window.__vianwakeNativeAlarmFired === true;
+    window.__vianwakeNativeAlarmFired = false;
+    if (nativeAlreadyFired) return; // native receiver already autoplaying
+    if (nativeAlarm && typeof nativeAlarm.playMorningRecording === 'function') {
+      try {
+        await nativeAlarm.playMorningRecording();
+        overlayStatusEl.textContent = 'Playing your Muse morning rundown at maximum alarm volume...';
+      } catch (err) {
+        console.warn('Native morning recording failed, using web fallback', err);
+        playMorningFallbackWeb('Native playback failed (' + (err && err.message ? err.message : err) + ') — playing bundled recording...');
+      }
+    } else {
+      // No Capacitor bridge/plugin (e.g. bridge JS missing): never fail
+      // silently — play the bundled recording in the web layer instead.
+      playMorningFallbackWeb('Playing bundled Muse recording...');
+    }
+    return;
+  }
+
   startMusic(targetAlarm.sound || 'sunrise', targetAlarm.gradual !== false);
 
   if (targetAlarm.briefing !== false) {
@@ -2028,6 +2098,7 @@ async function triggerAlarm(alarmObj = null) {
 }
 
 function stopAlarm() {
+  if (morningFallbackAudio) { try { morningFallbackAudio.pause(); } catch (_) {} morningFallbackAudio = null; }
   alarmRinging = false;
   playbackCancelled = true;
   activeMathAnswer = null;
@@ -2040,6 +2111,9 @@ function stopAlarm() {
     }
     if (typeof nativeAlarm.clearNotification === 'function') {
       try { nativeAlarm.clearNotification().catch(() => {}); } catch (_) {}
+    }
+    if (typeof nativeAlarm.stopMorningRecording === 'function') {
+      try { nativeAlarm.stopMorningRecording().catch(() => {}); } catch (_) {}
     }
   }
   if (activeSpeechSource) {
@@ -2127,6 +2201,7 @@ async function checkPendingNativeAlarm() {
   try {
     const res = await nativeAlarm.consumePendingTrigger();
     if (res && res.triggered && !alarmRinging) {
+      window.__vianwakeNativeAlarmFired = true;
       lastTriggeredMinute = getCurrentHMString();
       const matched = res.alarmId ? alarms.find(a => a.id === res.alarmId) : null;
       triggerAlarm(matched || alarms.find(a => a.enabled) || alarms[0]);
@@ -2141,6 +2216,7 @@ async function checkPendingNativeAlarm() {
   if (nativeAlarm) {
     if (typeof nativeAlarm.addListener === 'function') {
       nativeAlarm.addListener('alarmFired', (data) => {
+        window.__vianwakeNativeAlarmFired = true;
         if (!alarmRinging) {
           lastTriggeredMinute = getCurrentHMString();
           const matched = data && data.alarmId ? alarms.find(a => a.id === data.alarmId) : null;
@@ -2153,7 +2229,11 @@ async function checkPendingNativeAlarm() {
         checkPendingNativeAlarm();
       }
     });
+    syncMorningRecordingConfig();
     syncNativeAlarms(false);
+    if (isMuseRecordingMode() && typeof nativeAlarm.prefetchMorningRecording === 'function') {
+      try { nativeAlarm.prefetchMorningRecording().catch(() => {}); } catch (_) {}
+    }
     checkPendingNativeAlarm();
   }
 })();

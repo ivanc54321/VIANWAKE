@@ -689,12 +689,24 @@
         <div class="field-group">
           <label for="voiceEngine">Voice Engine</label>
           <select id="voiceEngine">
+            <option value="muse_recording" selected>Muse Daily Recording (customised, autoplays)</option>
             <option value="gemini_live">Gemini Live (Two-Way Voice Conversation)</option>
-            <option value="gemini" selected>Gemini 2.5 Flash TTS (Natural AI Voices)</option>
+            <option value="gemini">Gemini 2.5 Flash TTS (Natural AI Voices)</option>
             <option value="elevenlabs">ElevenLabs (Ultra-Realistic Voices)</option>
             <option value="openai">OpenAI / ChatGPT TTS (gpt-4o-mini-tts)</option>
             <option value="browser">Browser / Android TTS (Offline)</option>
           </select>
+        </div>
+
+        <div id="museRecordingSettings" class="sub-panel">
+          <div class="toggles-wrap">
+            <label class="chip-check"><input type="checkbox" id="museRecordingEnabled" checked /><span>Autoplay Muse recording at alarm</span></label>
+          </div>
+          <div class="field-group">
+            <label for="museRecordingUrl">Daily Recording URL (encrypted)</label>
+            <input type="text" id="museRecordingUrl" value="https://raw.githubusercontent.com/ivanc54321/VIANWAKE/main/morning/today.enc" autocomplete="off" />
+          </div>
+          <p class="setting-sub">Muse records a fresh rundown at 05:50, encrypts it and publishes it here. VIANWAKE fetches, decrypts and caches it before 06:00, then autoplays it at 06:00 with nothing to press.</p>
         </div>
 
         <div id="elevenlabsSettings" class="sub-panel">
