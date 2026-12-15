@@ -66,6 +66,13 @@ public class AlarmReceiver extends BroadcastReceiver {
                 | Intent.FLAG_ACTIVITY_CLEAR_TOP
             );
 
+            // Autoplay today's customised Muse recording (voice over music)
+            // immediately, with nothing to press. The service fetches and
+            // decrypts the fresh recording, falling back to cache/bundled.
+            if (AlarmStorage.isMorningRecordingEnabled(context)) {
+                MorningRecordingService.start(context, MorningRecordingService.ACTION_PLAY);
+            }
+
             showFullScreenNotification(context, launchIntent, alarmTitle);
 
             try {
