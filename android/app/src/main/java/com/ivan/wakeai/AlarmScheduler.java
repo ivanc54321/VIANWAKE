@@ -16,6 +16,8 @@ public final class AlarmScheduler {
     private static final String TAG = "WakeAIAlarmScheduler";
     private static final int REQUEST_CODE_FIRE = 1001;
     private static final int REQUEST_CODE_SHOW = 1002;
+    private static final int REQUEST_CODE_PREFETCH = 1003;
+    private static final long PREFETCH_LEAD_MS = 10 * 60_000L;
 
     public static final class ScheduleResult {
         public final long nextTriggerAt;
@@ -93,11 +95,13 @@ public final class AlarmScheduler {
         try {
             AlarmManager.AlarmClockInfo info = new AlarmManager.AlarmClockInfo(bestTriggerMillis, showIntent);
             am.setAlarmClock(info, fireIntent);
+            schedulePrefetch(context, am, bestTriggerMillis);
             Log.i(TAG, "Scheduled AlarmClock (" + bestAlarmId + ") for " + bestTriggerMillis);
             return new ScheduleResult(bestTriggerMillis, bestAlarmId);
         } catch (SecurityException se) {
             Log.w(TAG, "Exact alarm permission missing, falling back to setAndAllowWhileIdle", se);
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, bestTriggerMillis, fireIntent);
+            schedulePrefetch(context, am, bestTriggerMillis);
             return new ScheduleResult(bestTriggerMillis, bestAlarmId);
         }
     }
@@ -110,8 +114,35 @@ public final class AlarmScheduler {
         AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (am != null) {
             am.cancel(buildFirePendingIntent(context, null, null));
+            am.cancel(buildPrefetchPendingIntent(context));
         }
         Log.i(TAG, "Cancelled AlarmClock");
+    }
+
+    /** Fetch/decrypt/cache today's recording 10 minutes before the alarm. */
+    private static void schedulePrefetch(Context context, AlarmManager am, long triggerMillis) {
+        if (!AlarmStorage.isMorningRecordingEnabled(context)) return;
+        long prefetchAt = triggerMillis - PREFETCH_LEAD_MS;
+        if (prefetchAt <= System.currentTimeMillis() + 30_000L) return;
+        try {
+            am.setExactAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP, prefetchAt, buildPrefetchPendingIntent(context));
+            Log.i(TAG, "Scheduled morning recording prefetch for " + prefetchAt);
+        } catch (SecurityException se) {
+            am.setAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP, prefetchAt, buildPrefetchPendingIntent(context));
+        }
+    }
+
+    private static PendingIntent buildPrefetchPendingIntent(Context context) {
+        Intent intent = new Intent(context, MorningPrefetchReceiver.class);
+        intent.setAction(MorningPrefetchReceiver.ACTION_PREFETCH);
+        return PendingIntent.getBroadcast(
+            context,
+            REQUEST_CODE_PREFETCH,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
     }
 
     private static long computeNextTriggerMillis(int hour, int minute, int daysMask) {

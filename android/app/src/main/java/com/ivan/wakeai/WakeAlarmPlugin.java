@@ -169,6 +169,45 @@ public class WakeAlarmPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setMorningRecordingConfig(PluginCall call) {
+        boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", true));
+        String url = call.getString("url", AlarmStorage.DEFAULT_MORNING_RECORDING_URL);
+        AlarmStorage.saveMorningRecordingConfig(getContext(), enabled, url);
+        // Re-arm alarm + 05:50 prefetch with the new config.
+        AlarmScheduler.scheduleNext(getContext());
+        JSObject ret = new JSObject();
+        ret.put("enabled", AlarmStorage.isMorningRecordingEnabled(getContext()));
+        ret.put("url", AlarmStorage.getMorningRecordingUrl(getContext()));
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void getMorningRecordingConfig(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("enabled", AlarmStorage.isMorningRecordingEnabled(getContext()));
+        ret.put("url", AlarmStorage.getMorningRecordingUrl(getContext()));
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void playMorningRecording(PluginCall call) {
+        MorningRecordingService.start(getContext(), MorningRecordingService.ACTION_PLAY);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void prefetchMorningRecording(PluginCall call) {
+        MorningRecordingService.start(getContext(), MorningRecordingService.ACTION_PREFETCH);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void stopMorningRecording(PluginCall call) {
+        MorningRecordingService.start(getContext(), MorningRecordingService.ACTION_STOP);
+        call.resolve();
+    }
+
+    @PluginMethod
     public void clearNotification(PluginCall call) {
         AlarmReceiver.clearNotification(getContext());
         call.resolve();

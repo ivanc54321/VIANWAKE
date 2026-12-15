@@ -34,10 +34,10 @@ public class MainActivity extends BridgeActivity {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true);
             setTurnScreenOn(true);
-            KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
-            if (km != null) {
-                km.requestDismissKeyguard(this, null);
-            }
+            // Do NOT requestDismissKeyguard: on a secured lock screen that
+            // brings up the password prompt, which cut off the morning
+            // recording on 15 Dec 2026. The alarm screen shows over the
+            // lock screen and the recording plays without unlocking.
         }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 

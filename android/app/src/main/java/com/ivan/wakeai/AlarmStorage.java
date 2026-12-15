@@ -12,6 +12,10 @@ public final class AlarmStorage {
     private static final String KEY_ALARMS_JSON = "alarms_json";
     private static final String KEY_PENDING_TRIGGER = "pending_trigger";
     private static final String KEY_TRIGGERED_ALARM_ID = "triggered_alarm_id";
+    private static final String KEY_MORNING_RECORDING_ENABLED = "morning_recording_enabled";
+    private static final String KEY_MORNING_RECORDING_URL = "morning_recording_url";
+    public static final String DEFAULT_MORNING_RECORDING_URL =
+        "https://raw.githubusercontent.com/ivanc54321/VIANWAKE/main/morning/today.enc";
 
     private AlarmStorage() {}
 
@@ -75,6 +79,24 @@ public final class AlarmStorage {
             p.edit().putBoolean(KEY_PENDING_TRIGGER, false).remove(KEY_TRIGGERED_ALARM_ID).apply();
         }
         return pending;
+    }
+
+    /** Muse daily recording mode: ON by default. */
+    public static boolean isMorningRecordingEnabled(Context context) {
+        return prefs(context).getBoolean(KEY_MORNING_RECORDING_ENABLED, true);
+    }
+
+    public static String getMorningRecordingUrl(Context context) {
+        String url = prefs(context).getString(KEY_MORNING_RECORDING_URL, DEFAULT_MORNING_RECORDING_URL);
+        return (url == null || url.trim().isEmpty()) ? DEFAULT_MORNING_RECORDING_URL : url.trim();
+    }
+
+    public static void saveMorningRecordingConfig(Context context, boolean enabled, String url) {
+        prefs(context).edit()
+            .putBoolean(KEY_MORNING_RECORDING_ENABLED, enabled)
+            .putString(KEY_MORNING_RECORDING_URL,
+                (url == null || url.trim().isEmpty()) ? DEFAULT_MORNING_RECORDING_URL : url.trim())
+            .apply();
     }
 
     public static String consumePendingTriggerId(Context context) {
